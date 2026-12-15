@@ -15,6 +15,23 @@ public struct StyledText: Hashable, Sendable {
         runs = units.isEmpty ? [] : [StyleRun(range: units.indices, style: style)]
     }
 
+    /// - Parameter runs: The styles of the text's parts, in order, which must cover it with no gaps.
+    public init(utf16 units: [UInt16], runs: [StyleRun]) {
+        self.units = units
+        self.runs = []
+        var end = 0
+        for run in runs where !run.range.isEmpty {
+            precondition(run.range.lowerBound == end, "The styles must follow one another")
+            if let last = self.runs.last, last.style == run.style {
+                self.runs[self.runs.count - 1].range = last.range.lowerBound ..< run.range.upperBound
+            } else {
+                self.runs.append(run)
+            }
+            end = run.range.upperBound
+        }
+        precondition(end == units.count, "The styles must cover the text")
+    }
+
     /// Changes the style of part of the text, which must lie within it.
     public mutating func setStyle(_ style: TextStyle, in range: Range<Int>) {
         precondition(range.lowerBound >= 0 && range.upperBound <= units.count, "The range is outside the text")
@@ -43,9 +60,14 @@ public struct StyledText: Hashable, Sendable {
 public struct StyleRun: Hashable, Sendable {
     public internal(set) var range: Range<Int>
     public let style: TextStyle
+
+    public init(range: Range<Int>, style: TextStyle) {
+        self.range = range
+        self.style = style
+    }
 }
 
-/// What affects how text is shaped.
+/// What affects how text is shaped and set in lines.
 public struct TextStyle: Hashable, Sendable {
 
     /// The font asked for; characters it lacks are drawn in another.
@@ -57,10 +79,88 @@ public struct TextStyle: Hashable, Sendable {
 
     public var features: [FontFeature]
 
+    /// Points added after each character. `0` turns the font's own kerning off, and `nil`, like any
+    /// other amount, leaves it on.
+    public var kerning: Double?
+
+    /// The room each character takes instead of being drawn, as for a picture set in text.
+    public var box: Box?
+
+    /// Where the tabs of a line that starts in this style go.
+    public var tabs = TabStops()
+
+    /// A number of the caller's own. Parts of a text whose tags differ are in different runs, so that
+    /// each run can be told by its tag.
+    public var tag = 0
+
     public init(font: Font, language: String? = nil, features: [FontFeature] = []) {
         self.font = font
         self.language = language
         self.features = features
+    }
+}
+
+/// Room in a line, in points.
+public struct Box: Hashable, Sendable {
+
+    public var width: Double
+
+    /// How far it goes above and below the baseline.
+    public var ascent: Double
+    public var descent: Double
+
+    public init(width: Double, ascent: Double = 0, descent: Double = 0) {
+        self.width = width
+        self.ascent = ascent
+        self.descent = descent
+    }
+}
+
+/// Where tabs go in a line, in points from its start: its left end, or its right end if it runs right
+/// to left.
+public struct TabStops: Hashable, Sendable {
+
+    /// The stops, from the first on.
+    public var stops: [TabStop]
+
+    /// How far apart the stops after the last of ``stops`` are. With `0` there are none, and tabs past
+    /// the last take no room.
+    public var interval: Double
+
+    public init(_ stops: [TabStop] = [], interval: Double = 28) {
+        self.stops = stops.sorted { $0.position < $1.position }
+        self.interval = interval
+    }
+
+    /// The stop after a place in the line.
+    func stop(after place: Double) -> TabStop? {
+        // A place that is a stop's, but for rounding, is at it.
+        let place = place + 1e-6
+        if let stop = stops.first(where: { $0.position > place }) { return stop }
+        guard interval > 0 else { return nil }
+        let last = stops.last?.position ?? 0
+        return TabStop(at: last + (((place - last) / interval).rounded(.down) + 1) * interval)
+    }
+}
+
+/// A place in a line that the text after a tab starts at, ends at or is around.
+public struct TabStop: Hashable, Sendable {
+
+    public enum Alignment: Hashable, Sendable {
+        case start, center, end
+    }
+
+    public var position: Double
+    public var alignment: Alignment
+
+    /// Characters of which the first after the tab goes at the stop, as a decimal point does in a
+    /// column of numbers.
+    public var terminators: Set<Unicode.Scalar>
+
+    public init(at position: Double, alignment: Alignment = .start, terminators: Set<Unicode.Scalar> = []) {
+        self.position = position
+        self.alignment = alignment
+        self.terminators = terminators
     }
 }
 

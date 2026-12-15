@@ -3,14 +3,23 @@
 
 Usage: Scripts/generate-unicode-tables.py <directory>
 
-The directory holds Scripts.txt, ScriptExtensions.txt, PropertyValueAliases.txt and
-BidiBrackets.txt of one Unicode version, from https://www.unicode.org/Public/<version>/ucd.
+The directory holds these files of one Unicode version, from
+https://www.unicode.org/Public/<version>/ucd, without its subdirectories: Scripts.txt,
+ScriptExtensions.txt, PropertyValueAliases.txt, BidiBrackets.txt, DerivedBidiClass.txt,
+LineBreak.txt, EastAsianWidth.txt, DerivedGeneralCategory.txt and emoji-data.txt.
 """
 import pathlib
 import re
 import sys
 
 LAST = 0x10FFFF
+
+# In the order of the enumerations in BidiAlgorithm.swift and LineBreaker.swift.
+BIDI = "L R EN ES ET AN CS B S WS ON BN NSM AL LRO RLO LRE RLE PDF LRI RLI FSI PDI".split()
+LINE_BREAK = (
+    "BK CR LF NL SP ZW WJ ZWJ GL CM CL CP EX SY OP QU IS NS B2 CB BA HH HY BB HL AL NU PR PO IN ID "
+    "EB EM RI JL JV JT H2 H3 AK AP AS VF VI SA"
+).split()
 
 
 def lines(path):
@@ -25,8 +34,57 @@ def span(field):
     return range(int(first, 16), int(last or first, 16) + 1)
 
 
+def properties(path, default, missing=False):
+    """The value each scalar has in a file of ranges, `@missing` defaults included if asked for."""
+    values = [default] * (LAST + 1)
+    if missing:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("# @missing:"):
+                field, value = line.removeprefix("# @missing:").split(";")
+                for scalar in span(field.strip()):
+                    values[scalar] = missing[value.strip()]
+    for field, value, *_ in lines(path):
+        for scalar in span(field):
+            values[scalar] = value
+    return values
+
+
+def starts(values):
+    """Where a value changes: each range's first scalar over its value, in 21 and 11 bits."""
+    assert all(0 <= value < 1 << 11 for value in values)
+    return [
+        scalar << 11 | value
+        for scalar, value in enumerate(values)
+        if scalar == 0 or value != values[scalar - 1]
+    ]
+
+
+def line_breaks(ucd):
+    """Each scalar's line breaking class in the low 6 bits, and what else the rules ask of it."""
+    classes = properties(ucd / "LineBreak.txt", "XX")
+    widths = properties(ucd / "EastAsianWidth.txt", "N")
+    categories = properties(ucd / "DerivedGeneralCategory.txt", "Cn")
+    pictographic = set()
+    for field, name in lines(ucd / "emoji-data.txt"):
+        if name == "Extended_Pictographic":
+            pictographic.update(span(field))
+    # Rule LB1, but for SA, which a dictionary may break.
+    resolved = {"AI": "AL", "SG": "AL", "XX": "AL", "CJ": "NS"}
+    values = []
+    for scalar, (name, width, category) in enumerate(zip(classes, widths, categories)):
+        value = LINE_BREAK.index(resolved.get(name, name))
+        value |= (width in "FWH") << 6
+        value |= (category == "Pi") << 7
+        value |= (category == "Pf") << 8
+        value |= (category == "Cn" and scalar in pictographic) << 9
+        value |= (category in ("Mn", "Mc")) << 10
+        values.append(value)
+    return values
+
+
 def main(ucd):
     version = re.match(r"# Scripts-([\d.]+)\.txt", (ucd / "Scripts.txt").read_text(encoding="utf-8")).group(1)
+    aliases = {f[2]: f[1] for f in lines(ucd / "PropertyValueAliases.txt") if f[0] == "bc"}
     codes = {f[2]: f[1] for f in lines(ucd / "PropertyValueAliases.txt") if f[0] == "sc"}
 
     # Each scalar's scripts: its own first, then the others its extensions name.
@@ -44,10 +102,9 @@ def main(ucd):
     sets = sorted(set(scripts), key=lambda s: (len(s), s))
     index = {s: i for i, s in enumerate(sets)}
     assert len(sets) < 1 << 11
-    ranges = []
-    for scalar, value in enumerate(scripts):
-        if scalar == 0 or value != scripts[scalar - 1]:
-            ranges.append(scalar << 11 | index[value])
+    ranges = starts([index[value] for value in scripts])
+    bidi = starts([BIDI.index(c) for c in properties(ucd / "DerivedBidiClass.txt", "L", missing=aliases)])
+    breaks = starts(line_breaks(ucd))
 
     brackets = [(int(a, 16), int(b, 16), kind) for a, b, kind in lines(ucd / "BidiBrackets.txt") if kind in "oc"]
 
@@ -71,8 +128,25 @@ def main(ucd):
         "    /// index of its set in the low 11. Sorted, and covers every scalar.",
         "    static let scriptRanges: [UInt32] = [",
     ]
-    for i in range(0, len(ranges), 10):
-        out.append("        " + ", ".join(f"0x{r:08X}" for r in ranges[i:i + 10]) + ",")
+    def add(ranges):
+        for i in range(0, len(ranges), 10):
+            out.append("        " + ", ".join(f"0x{r:08X}" for r in ranges[i:i + 10]) + ",")
+
+    add(ranges)
+    out += [
+        "    ]",
+        "",
+        "    /// Where the bidirectional class changes, laid out as `scriptRanges`, with `BidiClass` values.",
+        "    static let bidiRanges: [UInt32] = [",
+    ]
+    add(bidi)
+    out += [
+        "    ]",
+        "",
+        "    /// Where the line breaking class changes, laid out as `scriptRanges`, with `LineBreakProperty` values.",
+        "    static let lineBreakRanges: [UInt32] = [",
+    ]
+    add(breaks)
     out += [
         "    ]",
         "",
@@ -83,7 +157,8 @@ def main(ucd):
     out += ["    ]", "}", ""]
     target = pathlib.Path(__file__).resolve().parent.parent / "Sources/SwiftText/UnicodeTables.swift"
     target.write_text("\n".join(out), encoding="utf-8")
-    print(f"Unicode {version}: {len(sets)} script sets, {len(ranges)} ranges, {len(brackets)} brackets")
+    print(f"Unicode {version}: {len(sets)} script sets, {len(ranges)} script ranges, "
+          f"{len(bidi)} bidi ranges, {len(breaks)} line break ranges, {len(brackets)} brackets")
 
 
 if __name__ == "__main__":

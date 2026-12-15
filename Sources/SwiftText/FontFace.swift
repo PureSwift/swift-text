@@ -108,12 +108,19 @@ extension Unicode.Scalar {
 
     /// A line end, tab or other control, which takes a place in the text but draws nothing.
     var isControl: Bool {
-        properties.generalCategory == .control || value == 0x2028 || value == 0x2029
+        // The first test is all that most text needs.
+        if value >= 0x20, value < 0x7F { return false }
+        return properties.generalCategory == .control || value == 0x2028 || value == 0x2029
+    }
+
+    /// Whether it shows nothing itself, as a joiner doesn't. The first such character is U+00AD.
+    var isIgnorable: Bool {
+        value >= 0xAD && properties.isDefaultIgnorableCodePoint
     }
 
     /// Whether a font must have a glyph for it to show: not a control, nor a character such as a
     /// joiner or a variation selector that only affects its neighbors.
     var needsGlyph: Bool {
-        !isControl && !properties.isDefaultIgnorableCodePoint
+        !isControl && !isIgnorable
     }
 }

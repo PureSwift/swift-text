@@ -22,7 +22,16 @@ public struct GlyphRun: Hashable, Sendable {
     public var isRightToLeft: Bool { level % 2 == 1 }
 
     /// From left to right, whichever way the text reads.
-    public let glyphs: [Glyph]
+    public internal(set) var glyphs: [Glyph]
+
+    /// How far the font, or the style's box, goes above the baseline.
+    public var ascent: Double { style.box?.ascent ?? font.ascent }
+
+    /// How far it goes below the baseline; positive.
+    public var descent: Double { style.box?.descent ?? font.descent }
+
+    /// The gap the font asks for between lines.
+    public var leading: Double { style.box == nil ? font.leading : 0 }
 
     /// The sum of the glyphs' advances.
     public var width: Double { glyphs.reduce(0) { $0 + $1.advance } }
@@ -47,7 +56,7 @@ public struct Glyph: Hashable, Sendable {
     public let stringIndex: Int
 
     /// From its place to the next glyph's.
-    public let advance: Double
+    public internal(set) var advance: Double
 
     /// Where it is drawn from its place, as a mark is over its base.
     public let offset: Point
@@ -136,6 +145,7 @@ public final class TextShaper: Sendable {
 
     /// - Parameter joins: Whether letters at the item's ends join those beside it in the text.
     func shape(_ item: Item, of text: StyledText, joins: Bool = true) -> GlyphRun {
+        if let box = item.style.box { return boxes(item, box, of: text) }
         let contextLength = joins ? Self.contextLength : 0
         let context = max(0, item.range.lowerBound - contextLength)
             ..< min(text.units.count, item.range.upperBound + contextLength)
@@ -146,7 +156,7 @@ public final class TextShaper: Sendable {
             script: item.script,
             isRightToLeft: item.level % 2 == 1,
             language: item.style.language,
-            features: item.style.features
+            features: item.style.features + (item.style.kerning == 0 ? [FontFeature("kern", 0)] : [])
         )
         // Shaped outside the lock: two threads may both shape a text new to them, to the same glyphs.
         let shaped: ShapedItem
@@ -158,20 +168,43 @@ public final class TextShaper: Sendable {
         }
         let font = Font(face: item.face, size: item.style.font.size)
         let scale = font.scale
-        return GlyphRun(
-            range: item.range,
-            style: item.style,
-            font: font,
-            script: item.script,
-            level: item.level,
-            glyphs: shaped.glyphs.map { glyph in
-                Glyph(id: glyph.glyph,
-                      stringIndex: context.lowerBound + glyph.cluster,
-                      advance: Double(glyph.xAdvance) * scale,
-                      offset: Point(x: Double(glyph.xOffset) * scale, y: Double(glyph.yOffset) * scale),
-                      isUnsafeToBreak: glyph.isUnsafeToBreak)
-            }
-        )
+        var glyphs = shaped.glyphs.map { glyph in
+            Glyph(id: glyph.glyph,
+                  stringIndex: context.lowerBound + glyph.cluster,
+                  advance: Double(glyph.xAdvance) * scale,
+                  offset: Point(x: Double(glyph.xOffset) * scale, y: Double(glyph.yOffset) * scale),
+                  isUnsafeToBreak: glyph.isUnsafeToBreak)
+        }
+        if let kerning = item.style.kerning, kerning != 0 { Self.add(kerning, to: &glyphs, of: text.units, in: item.range) }
+        return GlyphRun(range: item.range, style: item.style, font: font, script: item.script, level: item.level, glyphs: glyphs)
+    }
+
+    /// Adds room at the right of each user-perceived character, but for tabs, which go to their stops.
+    private static func add(_ kerning: Double, to glyphs: inout [Glyph], of units: [UInt16], in range: Range<Int>) {
+        // The number of the character each unit is in.
+        var characters: [Int] = []
+        for (number, character) in String(decoding: units[range], as: UTF16.self).enumerated() {
+            characters.append(contentsOf: repeatElement(number, count: character.utf16.count))
+        }
+        func character(_ position: Int) -> Int { characters[glyphs[position].stringIndex - range.lowerBound] }
+        for position in glyphs.indices where units[glyphs[position].stringIndex] != 0x09 {
+            if position + 1 == glyphs.count || character(position) != character(position + 1) { glyphs[position].advance += kerning }
+        }
+    }
+
+    /// A box for each character. Its glyph is the font's, for callers that want one.
+    private func boxes(_ item: Item, _ box: Box, of text: StyledText) -> GlyphRun {
+        let space = item.face.glyph(for: " ") ?? 0
+        var glyphs: [Glyph] = []
+        var index = item.range.lowerBound
+        for scalar in String(decoding: text.units[item.range], as: UTF16.self).unicodeScalars {
+            let id = scalar.isControl || scalar == "\u{FFFC}" ? space : item.face.glyph(for: scalar) ?? space
+            glyphs.append(Glyph(id: id, stringIndex: index, advance: box.width, offset: Point(x: 0, y: 0), isUnsafeToBreak: false))
+            index += UTF16.width(scalar)
+        }
+        if item.level % 2 == 1 { glyphs.reverse() }
+        return GlyphRun(range: item.range, style: item.style, font: Font(face: item.face, size: item.style.font.size),
+                        script: item.script, level: item.level, glyphs: glyphs)
     }
 
     private static func shape(_ key: ShapingCache.Key) -> ShapedItem {

@@ -1,5 +1,4 @@
-/// Texts shaped both here and by Core Text. Each is in one direction, as text that mixes them isn't
-/// put in order yet.
+/// Texts shaped both here and by Core Text, each as one line.
 struct ShapingCase: Codable, Hashable, Sendable {
     var font: String
     var text: String

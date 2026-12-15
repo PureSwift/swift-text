@@ -175,6 +175,26 @@ public final class Typesetter: Sendable {
         return lines
     }
 
+    /// Whether a paragraph starts at an index, as one with a style of its own. Unlike for directions, that
+    /// is only after a line feed, a carriage return or a paragraph separator.
+    func startsParagraph(at index: Int) -> Bool {
+        index == 0 || directions.startsParagraph(at: index) && [0x0A, 0x0D, 0x2029].contains(text.units[index - 1])
+    }
+
+    /// Whether the paragraph an index is in runs right to left.
+    func isRightToLeft(at index: Int) -> Bool { directions.paragraphLevel(at: index) % 2 == 1 }
+
+    /// Where a line that starts at `start` ends if it has all the room it needs.
+    func lineEnd(from start: Int) -> Int {
+        let breaks = breaks
+        return breaks.indices.dropFirst(start + 1).first { breaks[$0] == .mandatory } ?? text.units.count
+    }
+
+    /// Where the user-perceived character at `start` ends.
+    func characterEnd(after start: Int) -> Int {
+        startsCharacter.indices.dropFirst(start + 1).first { startsCharacter[$0] } ?? text.units.count
+    }
+
     /// Sums of advances differ in their last digits from the same width added up in another order.
     private static let slack = 1e-6
 
@@ -364,6 +384,19 @@ public final class Typesetter: Sendable {
         all += level % 2 == 1 ? tokens.reversed() : tokens
         all += parts(of: left.upperBound ..< range.upperBound, offset: offset).map { LinePart(run: $0) }
         return self.line(range, of: all)
+    }
+
+    /// A line too long for `width` with an ellipsis in place of what doesn't fit, in the style of the text
+    /// there, or the line without one if there is no room for it.
+    func truncatedLine(_ range: Range<Int>, width: Double, at truncation: Truncation, offset: Double) -> Line {
+        let whole = line(range, offset: offset)
+        guard whole.width - whole.trailingWhitespaceWidth > width + Self.slack else { return whole }
+        let cut = truncation == .start ? range.lowerBound : clusterBreak(from: range.lowerBound, width: width, offset: offset) - 1
+        guard let style = text.runs.first(where: { $0.range.contains(cut) })?.style else { return whole }
+        var plain = style
+        plain.box = nil
+        let token = Typesetter(StyledText("…", style: plain), shaper: shaper).line(0 ..< 1)
+        return truncatedLine(range, width: width, at: truncation, token: token, offset: offset) ?? whole
     }
 
     /// A line made wider or narrower to fit `width`, at its spaces first and then also between letters.

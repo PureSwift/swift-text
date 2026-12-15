@@ -105,24 +105,29 @@ public final class TextShaper: Sendable {
     /// The parts of a text that are shaped each on its own.
     func items(in text: StyledText, directions: DirectionalText) -> [Item] {
         var items: [Item] = []
-        var scripts = ScriptItemizer.runs(in: text.units)[...]
+        let scripts = ScriptItemizer.runs(in: text.units)
+        var number = 0
         for run in text.runs {
             // Characters are found within a style, so one whose parts differ in style is split.
             var index = run.range.lowerBound
-            for character in String(decoding: text.units[run.range], as: UTF16.self) {
-                let end = index + character.utf16.count
-                while let script = scripts.first, script.range.upperBound <= index { scripts.removeFirst() }
-                let script = scripts.first?.script ?? ScriptItemizer.common
-                let face = face(for: character, in: run.style)
-                let level = directions.levels[index]
-                if let last = items.last, last.range.upperBound == index, last.range.lowerBound >= run.range.lowerBound,
-                   last.face == face, last.script == script, last.level == level {
-                    items[items.count - 1].range = last.range.lowerBound ..< end
-                } else {
-                    items.append(Item(range: index ..< end, style: run.style, face: face, script: script, level: level))
-                }
-                index = end
+            // The item being put together; its face is nil before the first.
+            var start = index, face: FontFace?, script = ScriptItemizer.common, level: UInt8 = 0
+            func finish() {
+                guard let face else { return }
+                items.append(Item(range: start ..< index, style: run.style, face: face, script: script, level: level))
             }
+            for character in String(decoding: text.units[run.range], as: UTF16.self) {
+                while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
+                let nextScript = number < scripts.count ? scripts[number].script : ScriptItemizer.common
+                let nextFace = self.face(for: character, in: run.style)
+                let nextLevel = directions.levels[index]
+                if nextFace != face || nextScript != script || nextLevel != level {
+                    finish()
+                    (start, face, script, level) = (index, nextFace, nextScript, nextLevel)
+                }
+                index += character.utf16.count
+            }
+            finish()
         }
         return items
     }
@@ -230,7 +235,7 @@ public final class TextShaper: Sendable {
             // A character that shows nothing, such as a joiner, comes back as a space with no advance.
             // It is left out, as Core Text leaves it out, unless the font has a glyph for it.
             if glyph.xAdvance == 0, let scalar = scalar(at: glyph.cluster, in: key.units),
-               scalar.properties.isDefaultIgnorableCodePoint, key.face.glyph(for: scalar) == nil {
+               scalar.isIgnorable, key.face.glyph(for: scalar) == nil {
                 return nil
             }
             return ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster, xAdvance: glyph.xAdvance,

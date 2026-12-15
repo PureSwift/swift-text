@@ -24,6 +24,12 @@ import Testing
         #expect(ranges.allSatisfy { Int($0 & 0x7FF) < UnicodeTables.scriptSets.count })
     }
 
+    /// Corner brackets are of scripts' own, and each still pairs with its own: the round bracket here
+    /// closes the one opened in Chinese text, not one the corner bracket ended.
+    @Test func pairsBracketsOfScripts() {
+        #expect(scripts("漢「(「a」)") == ["Hani 0..<4", "Latn 4..<5", "Hani 5..<7"])
+    }
+
     @Test func splitsScripts() {
         #expect(scripts("") == [])
         #expect(scripts("123, 45") == ["Zyyy 0..<7"])

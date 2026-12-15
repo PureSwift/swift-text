@@ -63,7 +63,7 @@ enum BidiAlgorithm {
 
     /// Each character's level before lines are broken: rules X1 to I2. A character rule X9 removes has
     /// the level of the one before it.
-    static func levels(of classes: [BidiClass], brackets: [Bracket?], baseLevel: UInt8) -> [UInt8] {
+    static func levels(of classes: [BidiClass], brackets: @autoclosure () -> [Bracket?], baseLevel: UInt8) -> [UInt8] {
         // Most text has nothing to reorder.
         if baseLevel == 0, classes.allSatisfy({ bidiClass in
             switch bidiClass {
@@ -73,7 +73,7 @@ enum BidiAlgorithm {
         }) {
             return [UInt8](repeating: 0, count: classes.count)
         }
-        var resolver = Resolver(classes: classes, brackets: brackets, baseLevel: baseLevel)
+        var resolver = Resolver(classes: classes, brackets: brackets(), baseLevel: baseLevel)
         resolver.resolve()
         return resolver.levels
     }

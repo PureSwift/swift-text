@@ -54,9 +54,9 @@ import Testing
     @Test func cacheDropsWhatIsOld() {
         var cache = ShapingCache(limit: 4)
         func key(_ unit: UInt16) -> ShapingCache.Key {
-            ShapingCache.Key(face: inter, units: [unit], range: 0 ..< 1, script: "Latn", language: nil, features: [])
+            ShapingCache.Key(face: inter, units: [unit], range: 0 ..< 1, script: "Latn", isRightToLeft: false, language: nil, features: [])
         }
-        let item = ShapedItem(glyphs: [], isRightToLeft: false)
+        let item = ShapedItem(glyphs: [])
         for unit in 0 ..< 20 as Range<UInt16> {
             cache[key(unit)] = item
             // The first is used throughout, so it stays.
@@ -68,9 +68,9 @@ import Testing
     @Test func shapesFromSeveralThreads() async {
         let shaper = TextShaper(fallback: FallbackList(Fixtures.all.map(Fixtures.face)), cacheLimit: 8)
         let texts = ShapingCase.all.map { StyledText($0.text, style: TextStyle(font: Font(face: Fixtures.face($0.font), size: 10))) }
-        let expected = texts.map(shaper.shape)
+        let expected = texts.map { shaper.shape($0) }
         let results = await withTaskGroup(of: Bool.self) { group in
-            for _ in 0 ..< 16 { group.addTask { texts.map(shaper.shape) == expected } }
+            for _ in 0 ..< 16 { group.addTask { texts.map { shaper.shape($0) } == expected } }
             return await group.reduce(into: []) { $0.append($1) }
         }
         #expect(results.count == 16 && results.allSatisfy { $0 })

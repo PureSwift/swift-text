@@ -1,0 +1,86 @@
+/// Splits text where its script changes, as Unicode's Annex 24 describes: spaces, digits,
+/// punctuation and marks go with the script around them, and a closing bracket with its opening one.
+enum ScriptItemizer {
+
+    struct Run: Hashable {
+        var range: Range<Int>
+        /// An ISO 15924 code; `Zyyy` for text that has no letters.
+        var script: String
+    }
+
+    static let common = "Zyyy"
+    static let inherited = "Zinh"
+    static let unknown = "Zzzz"
+
+    /// Each of the table's sets, split into codes; empty for one that goes with any script.
+    private static let sets: [[String]] = UnicodeTables.scriptSets.map { set in
+        let codes = set.split(separator: " ").map(String.init)
+        return codes == [common] || codes == [inherited] || codes == [unknown] ? [] : codes
+    }
+
+    /// The scripts a character is used in, its own first; empty for one used in any.
+    static func scripts(of scalar: Unicode.Scalar) -> [String] {
+        let ranges = UnicodeTables.scriptRanges
+        // The last range that starts at or before the scalar.
+        var low = 0, high = ranges.count
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if ranges[middle] >> 11 <= scalar.value { low = middle } else { high = middle }
+        }
+        return sets[Int(ranges[low] & 0x7FF)]
+    }
+
+    /// The bracket that pairs with a character, and whether the character opens the pair.
+    private static let brackets: [UInt32: (pair: UInt32, opens: Bool)] =
+        Dictionary(uniqueKeysWithValues: UnicodeTables.brackets.map { ($0.scalar, ($0.pair, $0.opens)) })
+
+    static func runs(in units: [UInt16]) -> [Run] {
+        var runs: [Run] = []
+        var start = 0
+        // The scripts the run so far could be in; empty while any would do.
+        var candidates: [String] = []
+        // Brackets still open: the one that would close each, and the run it opened in with the
+        // script that run was in, if known by then.
+        var open: [(closing: UInt32, run: Int, script: String?)] = []
+
+        func finish(at end: Int) {
+            if end > start {
+                runs.append(Run(range: start ..< end, script: candidates.first ?? common))
+            }
+            start = end
+        }
+
+        var index = 0
+        for scalar in String(decoding: units, as: UTF16.self).unicodeScalars {
+            defer { index += UTF16.width(scalar) }
+            var scripts = Self.scripts(of: scalar)
+            if let bracket = brackets[scalar.value] {
+                if bracket.opens {
+                    open.append((bracket.pair, runs.count, candidates.first))
+                } else if let match = open.lastIndex(where: { $0.closing == scalar.value }) {
+                    let opening = open[match]
+                    open.removeSubrange(match...)
+                    // The opening bracket's script: its run's, which is known if the run has ended.
+                    if scripts.isEmpty, let script = opening.run < runs.count ? runs[opening.run].script : opening.script,
+                       script != common {
+                        scripts = [script]
+                    }
+                }
+            }
+            guard !scripts.isEmpty else { continue }
+            if candidates.isEmpty {
+                candidates = scripts
+                continue
+            }
+            let shared = candidates.filter(scripts.contains)
+            if shared.isEmpty {
+                finish(at: index)
+                candidates = scripts
+            } else {
+                candidates = shared
+            }
+        }
+        finish(at: units.count)
+        return runs
+    }
+}

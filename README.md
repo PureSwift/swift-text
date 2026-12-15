@@ -2,7 +2,7 @@
 
 Text layout in Swift: attributed text in, positioned glyphs out. [HarfBuzz](https://harfbuzz.github.io) shapes the text, [FreeType](https://freetype.org) reads the fonts and [FontConfig](https://www.freedesktop.org/wiki/Software/fontconfig/) finds them. It depends on no other text system, and its results are tested against Apple's Core Text.
 
-So far it shapes text and breaks it into lines, with right-to-left text in order, tab stops and places for carets. Paragraphs, with alignment and line spacing, come next.
+It shapes text, breaks it into lines, with right-to-left text in order, tab stops and places for carets, and sets paragraphs in frames of any shape.
 
 ## Requirements
 
@@ -61,6 +61,35 @@ typesetter.truncatedLine(0 ..< 20, width: 100, at: .middle, token: token)
 typesetter.justifiedLine(0 ..< 20, width: 320)
 ```
 
+### Frames
+
+A `Framesetter` sets paragraphs in a shape, from its top:
+
+```swift
+var paragraph = ParagraphStyle()
+paragraph.alignment = .justified
+paragraph.firstLineIndent = 20
+paragraph.lineSpacing = 4
+
+let framesetter = Framesetter(typesetter, style: paragraph)
+let size = framesetter.size(width: 320)                        // the room the text needs
+let frame = framesetter.frame(in: FrameShape(width: 320, height: size.height))
+for placed in frame.lines {
+    draw(placed.line, at: placed.origin)                       // the left end of its baseline, y up
+}
+```
+
+`Framesetter(_:metrics:style:)` takes a style for each paragraph, and how tall lines are if not as their fonts have them. A style also has tail indents, least, most and multiplied line heights, spacing between paragraphs, and what becomes of one too long for its line: words or characters go on in the next, or it is clipped or cut with an ellipsis.
+
+A `FrameShape` is any path, with others for text to go around:
+
+```swift
+let picture = FrameShape.Outline([.move(to: Point(x: 100, y: 100)), /* ... */ .close], width: 10)  // kept 5 points clear
+let shape = FrameShape(FrameShape.Outline(page), excluding: [picture])
+```
+
+`progression: .rightToLeft` has lines run down and follow one another to the left, for vertical text.
+
 ### Styles and fonts
 
 A `TextStyle` can also give a language and OpenType features:
@@ -94,6 +123,8 @@ Line ends take a place in the text but no width. A tab has its width only in a l
 ### Not yet
 
 - Justifying a line narrower than it is, or so wide that its spaces grow by more than half the font's size, doesn't share the difference between spaces and letters just as Core Text does.
+- In a shape, where text of several sizes or with tabs is beside a hole, or a gap is narrower than a character, some lines break at other places than Core Text's.
+- Vertical text is set turned on its side, with no upright characters.
 - Emoji and text presentation selectors don't affect which font is chosen.
 
 ## Testing
@@ -102,7 +133,7 @@ Line ends take a place in the text but no width. A tab has its width only in a l
 swift test --disable-xctest
 ```
 
-Each text in `ShapingCases.swift` is shaped here and by Core Text with the same font file. Glyphs, fonts, string indexes and order must be equal, and positions within 0.01 points at 100 points. Those in `LineCases.swift` are also broken into lines at 21 widths, and their breaks, lines, carets and clicks compared, and those in `SettingCases.swift` are set with kerning, tab stops and boxes, cut and justified. The few things Core Text does that this doesn't follow are named there, with why. Elsewhere than on a Mac, Core Text's answers come from `Resources/CoreTextAnswers.json`. After changing the cases, save them again on a Mac:
+Each text in `ShapingCases.swift` is shaped here and by Core Text with the same font file. Glyphs, fonts, string indexes and order must be equal, and positions within 0.01 points at 100 points. Those in `LineCases.swift` are also broken into lines at 21 widths, and their breaks, lines, carets and clicks compared, and those in `SettingCases.swift` are set with kerning, tab stops and boxes, cut and justified. Those in `FrameCases.swift` are set in frames with each paragraph setting, in shapes, around others and vertically, and their lines' places and heights, and the size they need, compared. The few things Core Text does that this doesn't follow are named there, with why. Elsewhere than on a Mac, Core Text's answers come from `Resources/CoreTextAnswers.json`. After changing the cases, save them again on a Mac:
 
 ```sh
 SWIFT_TEXT_SAVE_ANSWERS=$PWD/Tests/SwiftTextTests/Resources/CoreTextAnswers.json swift test --disable-xctest --filter savesAnswers

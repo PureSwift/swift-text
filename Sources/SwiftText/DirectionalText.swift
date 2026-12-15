@@ -83,6 +83,11 @@ struct DirectionalText: Sendable {
         paragraphs.isEmpty ? 0 : paragraphs[paragraph(at: index)].level
     }
 
+    /// Whether a paragraph starts at a unit, which the text's first is the start of.
+    func startsParagraph(at index: Int) -> Bool {
+        index < classes.count && paragraphs[paragraph(at: index)].start == index
+    }
+
     /// The number of the paragraph a unit is in.
     private func paragraph(at index: Int) -> Int {
         max(0, paragraphs.partitioningIndex { $0.start > index } - 1)

@@ -26,11 +26,17 @@ import Testing
         var setting: SetText
     }
 
+    struct FrameAnswer: Codable, Sendable {
+        var frameCase: FrameCase
+        var frame: SetFrame
+    }
+
     struct Answers: Codable, Sendable {
         var shaping: [Answer] = []
         var lines: [LineAnswer] = []
         var breaks: [BreakAnswer] = []
         var settings: [SettingAnswer] = []
+        var frames: [FrameAnswer] = []
     }
 
     /// How far apart two positions may be at 100 points. Glyphs, fonts, string indexes and order
@@ -271,7 +277,8 @@ import Testing
             shaping: ShapingCase.all.map { Answer(shapingCase: $0, line: CoreTextLine.shape($0)) },
             lines: LineCase.all.map { LineAnswer(lineCase: $0, layout: CoreTextLine.layOut($0)) },
             breaks: BreakCase.all.map { BreakAnswer(breakCase: $0, breaks: CoreTextLine.breaks($0.text)) },
-            settings: SettingCase.all.map { SettingAnswer(settingCase: $0, setting: CoreTextLine.set($0)) }
+            settings: SettingCase.all.map { SettingAnswer(settingCase: $0, setting: CoreTextLine.set($0)) },
+            frames: FrameCase.all.map { FrameAnswer(frameCase: $0, frame: CoreTextLine.set($0)) }
         )
         let path = try #require(ProcessInfo.processInfo.environment["SWIFT_TEXT_SAVE_ANSWERS"])
         try encoder.encode(answers).write(to: URL(fileURLWithPath: path))

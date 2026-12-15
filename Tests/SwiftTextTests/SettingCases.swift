@@ -56,6 +56,7 @@ struct SettingCase: Codable, Hashable, Sendable {
         // Tab stops.
         SettingCase(text: "a\tb\t\tc"),
         SettingCase(text: "a\tb\tc", offset: 10),
+        SettingCase(text: "a\tb\tc\td\te\tf\tg\th"),
         SettingCase(text: "a\tb\t\tc", stops: [], interval: 50),
         SettingCase(text: "a\tb\t\tc", stops: []),
         SettingCase(text: "a\tbb\tcc\tdd\te", stops: [Stop(position: 100), Stop(position: 300, alignment: .end),

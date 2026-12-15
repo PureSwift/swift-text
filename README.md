@@ -2,7 +2,7 @@
 
 Text layout in Swift: attributed text in, positioned glyphs out. [HarfBuzz](https://harfbuzz.github.io) shapes the text, [FreeType](https://freetype.org) reads the fonts and [FontConfig](https://www.freedesktop.org/wiki/Software/fontconfig/) finds them. It depends on no other text system, and its results are tested against Apple's Core Text.
 
-So far it shapes text. Right-to-left order in lines that mix directions, line breaking and paragraphs come next.
+So far it shapes text and breaks it into lines, with right-to-left text in order and places for carets. Paragraphs, with alignment, tabs and line spacing, come next.
 
 ## Requirements
 
@@ -31,6 +31,30 @@ for run in shaper.shape(text) {
 
 A `FontFace` is equal only to itself, so make each once and keep it. Keep the shaper too: it remembers what it shaped, so measuring the same text again is cheap. Both can be used from several threads at once.
 
+### Lines
+
+A `Typesetter` shapes a text once and breaks it into lines:
+
+```swift
+let typesetter = Typesetter(text, shaper: shaper)         // or direction: .rightToLeft
+for line in typesetter.lines(width: 320) {
+    line.range                // the UTF-16 units it draws, with the spaces or line end after them
+    line.width                // and ascent, descent, leading, trailingWhitespaceWidth
+    for placed in line.runs { // from left to right
+        placed.run            // a GlyphRun
+        placed.x              // where its left end is
+    }
+    line.caret(at: 3)         // where a caret goes; two places between text of two directions
+    line.index(at: 25)        // the index a click there is closest to
+}
+```
+
+For lines of different widths, `lineBreak(from:width:)` gives each line's end and `line(_:)` the line. `clusterBreak(from:width:)` breaks between any two characters.
+
+Thai, Lao, Khmer and Burmese write no spaces between words, and finding those takes a dictionary, which this doesn't have. Give `Typesetter(_:words:)` a function that finds them, such as one that calls ICU.
+
+### Styles and fonts
+
 A `TextStyle` can also give a language and OpenType features:
 
 ```swift
@@ -41,15 +65,16 @@ Missing characters go to the installed font FontConfig finds closest. `TextShape
 
 ### What it does with a text
 
-1. Splits it where the style or script changes, following [Unicode's Annex 24](https://www.unicode.org/reports/tr24/): spaces, punctuation and marks go with the script around them.
-2. Finds a font for each character the style's font lacks, keeping marks with their bases.
-3. Shapes each part with HarfBuzz, which sees the text around it, so that Arabic letters join across a change of style.
+1. Finds the direction of each paragraph and character, following [Annex 9](https://www.unicode.org/reports/tr9/) of Unicode, and splits the text where it changes.
+2. Splits it where the style or script changes, following [Annex 24](https://www.unicode.org/reports/tr24/): spaces, punctuation and marks go with the script around them.
+3. Finds a font for each character the style's font lacks, keeping marks with their bases.
+4. Shapes each part with HarfBuzz, which sees the text around it, so that Arabic letters join across a change of style.
+5. Breaks lines where [Annex 14](https://www.unicode.org/reports/tr14/) allows, and puts each line's parts in order.
 
 Tabs and line ends take a place in the text but no width, as in Core Text before layout.
 
 ### Not yet
 
-- The direction of text is its script's. Digits among Arabic or Hebrew letters come out in the wrong order until the bidirectional algorithm is in.
 - Emoji and text presentation selectors don't affect which font is chosen.
 
 ## Testing
@@ -58,10 +83,16 @@ Tabs and line ends take a place in the text but no width, as in Core Text before
 swift test --disable-xctest
 ```
 
-Each text in `ShapingCases.swift` is shaped here and by Core Text with the same font file. Glyphs, fonts, string indexes and order must be equal, and positions within 0.01 points at 100 points. Elsewhere than on a Mac, Core Text's answers come from `Resources/CoreTextAnswers.json`. After changing the cases, save them again on a Mac:
+Each text in `ShapingCases.swift` is shaped here and by Core Text with the same font file. Glyphs, fonts, string indexes and order must be equal, and positions within 0.01 points at 100 points. Those in `LineCases.swift` are also broken into lines at 21 widths, and their breaks, lines, carets and clicks compared. The few things Core Text does that this doesn't follow are named there, with why. Elsewhere than on a Mac, Core Text's answers come from `Resources/CoreTextAnswers.json`. After changing the cases, save them again on a Mac:
 
 ```sh
 SWIFT_TEXT_SAVE_ANSWERS=$PWD/Tests/SwiftTextTests/Resources/CoreTextAnswers.json swift test --disable-xctest --filter savesAnswers
+```
+
+Unicode's own tests of directions and line breaks run when `SWIFT_TEXT_UCD` is a directory with `BidiTest.txt`, `BidiCharacterTest.txt` (from [ucd](https://www.unicode.org/Public/17.0.0/ucd/)) and `LineBreakTest.txt` (from `ucd/auxiliary`). There are 800,000 cases, so use a release build:
+
+```sh
+SWIFT_TEXT_UCD=/path/to/files swift test -c release -Xswiftc -enable-testing --disable-xctest --filter ConformanceTests
 ```
 
 The test fonts are Inter and parts of Noto Sans, under the SIL Open Font License (`Inter-OFL.txt` and `Noto-OFL.txt`).

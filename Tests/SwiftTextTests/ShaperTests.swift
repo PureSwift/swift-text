@@ -1,3 +1,4 @@
+import CFontConfig
 import Foundation
 import Testing
 @testable import SwiftText
@@ -76,6 +77,9 @@ import Testing
     }
 
     @Test func fallsBackToInstalledFonts() {
+        // FontConfig keeps its configuration until the process ends, which the address sanitizer
+        // reports as a leak on Linux. Letting it go at exit leaves only leaks of our own to report.
+        atexit { FcFini() }
         // Whatever is installed, an answer has the character, and is the same face each time.
         let fallback = SystemFontFallback()
         for character in ["α", "я", "ب"] as [Character] {

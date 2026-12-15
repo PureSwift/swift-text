@@ -79,6 +79,52 @@ import Testing
         #expect(without.lineBreak(from: 0, width: width) == without.clusterBreak(from: 0, width: width))
     }
 
+    @Test func cutsAndJustifiesAnyText() {
+        let token = Self.typesetter("...").line(0 ..< 3)
+        var texts = LineCase.all.map { ($0.font, Array($0.text.utf16)) } + ShapingCase.all.map { ($0.font, Array($0.text.utf16)) }
+        texts += [[], [0xD800], [0x61, 0xDC00, 0x5D0], [0x5D0, 0xD83D], [0x09, 0x09, 0x0A]].map { (Fixtures.inter, $0) }
+        for (font, units) in texts {
+            var style = TextStyle(font: Font(face: Fixtures.face(font), size: 10))
+            style.kerning = 1
+            let typesetter = Typesetter(StyledText(utf16: units, style: style), shaper: Fixtures.shaper)
+            let range = units.indices, whole = typesetter.line(range)
+            for width in [-1.0, 0, 7, 20, 60, 1000] {
+                for place in [Typesetter.Truncation.start, .middle, .end] {
+                    guard let line = typesetter.truncatedLine(range, width: width, at: place, token: token) else {
+                        #expect(width < token.width)
+                        continue
+                    }
+                    // Cut in the middle, as in Core Text, spaces at the end count for neither half.
+                    let spaces = whole.trailingWhitespaceWidth * (place == .middle ? 2 : 1)
+                    #expect(line.range.upperBound <= range.upperBound && line.width <= max(width, 0) + spaces + 1e-3,
+                            "\(String(decoding: units, as: UTF16.self).debugDescription) cut at the \(place) to \(width): \(line.width)")
+                    #expect(line.runs.allSatisfy { placed in placed.run.glyphs.allSatisfy { placed.run.range.contains($0.stringIndex) } })
+                    _ = (line.carets, line.caretEdges, line.index(at: 3))
+                }
+                #expect(typesetter.justifiedLine(range, width: width).runs.map(\.run.range) == whole.runs.map(\.run.range))
+            }
+        }
+    }
+
+    @Test func runsByTag() {
+        let font = Font(face: Fixtures.face(Fixtures.inter), size: 10)
+        let runs = [(0 ..< 2, 1), (2 ..< 2, 5), (2 ..< 3, 1), (3 ..< 4, 2)].map { range, tag in
+            var style = TextStyle(font: font)
+            style.tag = tag
+            return StyleRun(range: range, style: style)
+        }
+        let line = Typesetter(StyledText(utf16: Array("abcd".utf16), runs: runs), shaper: Fixtures.shaper).line(0 ..< 4)
+        #expect(line.runs.map(\.run.range) == [0 ..< 3, 3 ..< 4] && line.runs.map(\.run.style.tag) == [1, 2])
+    }
+
+    @Test func forcedLevel() {
+        let text = StyledText("ab שלום", style: TextStyle(font: Font(face: Fixtures.face(Fixtures.inter), size: 10)))
+        func order(_ level: UInt8) -> [Int] {
+            Typesetter(text, level: level, shaper: Fixtures.shaper).line(0 ..< 7).runs.flatMap(\.run.glyphs).map(\.stringIndex)
+        }
+        #expect(order(0) == Array(0 ..< 7) && order(1) == (0 ..< 7).reversed())
+    }
+
     @Test func setsFromSeveralThreads() async {
         let typesetter = Self.typesetter("The quick שלום brown -> fox 12 jumps")
         func layOut() -> [[PlacedRun]] { [5, 30, 60].flatMap { typesetter.lines(width: $0).map(\.runs) } }
@@ -103,6 +149,14 @@ import Testing
                 let broken = clock.measure { lines = typesetter!.lines(width: 300).count }
                 print("\(string.utf16.count) units, \(name): shaped in \(made), \(lines) lines in \(broken)")
             }
+        }
+        let labels = (0 ..< 10000).map { "Label number \($0)" }
+        for pass in ["new", "again"] {
+            var width = 0.0
+            let time = ContinuousClock().measure {
+                for label in labels { width += Self.typesetter(label).line(0 ..< label.utf16.count).width }
+            }
+            print("Labels of about 17 units, \(pass): \(time / labels.count) each")
         }
     }
 }

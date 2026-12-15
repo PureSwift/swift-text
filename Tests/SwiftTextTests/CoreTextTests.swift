@@ -21,10 +21,16 @@ import Testing
         var breaks: [Int]
     }
 
+    struct SettingAnswer: Codable, Sendable {
+        var settingCase: SettingCase
+        var setting: SetText
+    }
+
     struct Answers: Codable, Sendable {
         var shaping: [Answer] = []
         var lines: [LineAnswer] = []
         var breaks: [BreakAnswer] = []
+        var settings: [SettingAnswer] = []
     }
 
     /// How far apart two positions may be at 100 points. Glyphs, fonts, string indexes and order
@@ -79,7 +85,7 @@ import Testing
             return ends
         }
         let line = typesetter.line(0 ..< count)
-        let lineBreaks = LineCase.widths.map { breaks($0, typesetter.lineBreak) }
+        let lineBreaks = LineCase.widths.map { breaks($0) { typesetter.lineBreak(from: $0, width: $1) } }
         return LaidOutText(
             line: describe(line),
             trailingWhitespaceWidth: line.trailingWhitespaceWidth,
@@ -87,7 +93,7 @@ import Testing
             secondaryCarets: (0 ... count).map { line.caret(at: $0).secondary },
             clicks: stride(from: 1, to: line.width, by: LineCase.step).map(line.index),
             breaks: lineBreaks,
-            clusterBreaks: LineCase.widths.map { breaks($0, typesetter.clusterBreak) },
+            clusterBreaks: LineCase.widths.map { breaks($0) { typesetter.clusterBreak(from: $0, width: $1) } },
             lines: lineCase.lineRanges(lineBreaks).map { describe(typesetter.line($0)) }
         )
     }
@@ -116,6 +122,79 @@ import Testing
         // If not, their breaks differ, which is already reported.
         if lineCase.lineRanges(ours.breaks) == lineCase.lineRanges(theirs.breaks) {
             for (ours, theirs) in zip(ours.lines, theirs.lines) { compare(ours, theirs, "a line of " + lineCase.text) }
+        }
+    }
+
+    static func set(_ settingCase: SettingCase) -> SetText {
+        let font = Font(face: Fixtures.face(settingCase.font), size: ShapingCase.size)
+        var style = TextStyle(font: font)
+        style.kerning = settingCase.kerning
+        if let stops = settingCase.stops {
+            style.tabs = TabStops(stops.map { stop in
+                let alignment: TabStop.Alignment = switch stop.alignment {
+                case .start: .start
+                case .center: .center
+                case .end: .end
+                }
+                return TabStop(at: stop.position, alignment: alignment, terminators: Set(stop.terminators.unicodeScalars))
+            }, interval: settingCase.interval ?? 0)
+        }
+        var text = StyledText(settingCase.text, style: style)
+        if let box = settingCase.boxed {
+            style.box = Box(width: SettingCase.box.width, ascent: SettingCase.box.ascent, descent: SettingCase.box.descent)
+            text.setStyle(style, in: box)
+        }
+        let typesetter = Typesetter(text, level: settingCase.level.map(UInt8.init), shaper: Fixtures.shaper)
+        let token = Typesetter(StyledText(SettingCase.token, style: TextStyle(font: font)), shaper: Fixtures.shaper).line(0 ..< SettingCase.token.utf16.count)
+        let range = text.units.indices
+        let line = typesetter.line(range, offset: settingCase.offset)
+        return SetText(
+            line: describe(line).withoutGlyphs(in: settingCase.boxed),
+            ascent: line.ascent, descent: line.descent, trailingWhitespaceWidth: line.trailingWhitespaceWidth,
+            carets: line.caretEdges.map { SetText.Caret(x: $0.x, index: $0.index, isLeading: $0.isLeading) },
+            breaks: SettingCase.widths.map { width in
+                var ends: [Int] = []
+                while (ends.last ?? 0) < range.count {
+                    ends.append(typesetter.lineBreak(from: ends.last ?? 0, width: width, offset: settingCase.offset))
+                }
+                return ends
+            },
+            truncated: settingCase.truncated.map { truncated in
+                let truncation: Typesetter.Truncation = switch truncated.at {
+                case .start: .start
+                case .middle: .middle
+                case .end: .end
+                }
+                return typesetter.truncatedLine(range, width: truncated.width, at: truncation, token: token).map(describe)
+            },
+            justified: settingCase.justified.map { describe(typesetter.justifiedLine(range, width: $0.width, factor: $0.factor)) }
+        )
+    }
+
+    static func compare(_ ours: SetText, _ theirs: SetText, _ settingCase: SettingCase) {
+        let text = settingCase.text
+        compare(ours.line, theirs.line, text)
+        for (name, ours, theirs) in [("ascent", ours.ascent, theirs.ascent), ("descent", ours.descent, theirs.descent),
+                                     ("trailing space", ours.trailingWhitespaceWidth, theirs.trailingWhitespaceWidth)] {
+            #expect(abs(ours - theirs) <= tolerance, "\(name) of \(text.debugDescription)")
+        }
+        if settingCase.comparesCarets {
+            let same = ours.carets.count == theirs.carets.count && zip(ours.carets, theirs.carets).allSatisfy {
+                abs($0.x - $1.x) <= caretTolerance && $0.index == $1.index && $0.isLeading == $1.isLeading
+            }
+            #expect(same, "carets of \(text.debugDescription)\nours: \(ours.carets)\nCore Text's: \(theirs.carets)")
+        }
+        #expect(ours.breaks == theirs.breaks, "\(text.debugDescription)")
+        for (index, truncated) in settingCase.truncated.enumerated() {
+            let name = "\(text), cut at the \(truncated.at) to \(truncated.width)"
+            if let ours = ours.truncated[index], let theirs = theirs.truncated[index] {
+                compare(ours, theirs, name)
+            } else {
+                #expect((ours.truncated[index] == nil) == (theirs.truncated[index] == nil), "\(name)")
+            }
+        }
+        for (index, justified) in settingCase.justified.enumerated() {
+            compare(ours.justified[index], theirs.justified[index], "\(text), justified to \(justified.width)")
         }
     }
 
@@ -157,7 +236,18 @@ import Testing
         #expect(Self.mark(breakCase.text, Self.breaks(breakCase)) == Self.mark(breakCase.text, answer.breaks))
     }
 
+    @Test(arguments: SettingCase.all)
+    func matchesSavedSettings(_ settingCase: SettingCase) throws {
+        let answer = try #require(Self.answers.settings.first { $0.settingCase == settingCase }, "No saved answer: save them again")
+        Self.compare(Self.set(settingCase), answer.setting, settingCase)
+    }
+
     #if canImport(CoreText)
+    @Test(arguments: SettingCase.all)
+    func matchesCoreTextSettings(_ settingCase: SettingCase) {
+        Self.compare(Self.set(settingCase), CoreTextLine.set(settingCase), settingCase)
+    }
+
     @Test(arguments: LineCase.all)
     func matchesCoreTextLines(_ lineCase: LineCase) {
         Self.compare(Self.layOut(lineCase), CoreTextLine.layOut(lineCase), lineCase)
@@ -180,7 +270,8 @@ import Testing
         let answers = Answers(
             shaping: ShapingCase.all.map { Answer(shapingCase: $0, line: CoreTextLine.shape($0)) },
             lines: LineCase.all.map { LineAnswer(lineCase: $0, layout: CoreTextLine.layOut($0)) },
-            breaks: BreakCase.all.map { BreakAnswer(breakCase: $0, breaks: CoreTextLine.breaks($0.text)) }
+            breaks: BreakCase.all.map { BreakAnswer(breakCase: $0, breaks: CoreTextLine.breaks($0.text)) },
+            settings: SettingCase.all.map { SettingAnswer(settingCase: $0, setting: CoreTextLine.set($0)) }
         )
         let path = try #require(ProcessInfo.processInfo.environment["SWIFT_TEXT_SAVE_ANSWERS"])
         try encoder.encode(answers).write(to: URL(fileURLWithPath: path))

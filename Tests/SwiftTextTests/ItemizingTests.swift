@@ -41,8 +41,8 @@ import Testing
     @Test func splitsFontsAndStyles() {
         let inter = Fixtures.face(Fixtures.inter), thai = Fixtures.face(Fixtures.thai)
         var text = StyledText("ab ดี ab", style: TextStyle(font: Font(face: inter, size: 10)))
-        #expect(Fixtures.shaper.items(in: text).map(\.range) == [0 ..< 3, 3 ..< 5, 5 ..< 6, 6 ..< 8])
-        #expect(Fixtures.shaper.items(in: text).map(\.face) == [inter, thai, inter, inter])
+        #expect(Fixtures.items(in: text).map(\.range) == [0 ..< 3, 3 ..< 5, 5 ..< 6, 6 ..< 8])
+        #expect(Fixtures.items(in: text).map(\.face) == [inter, thai, inter, inter])
         text.setStyle(TextStyle(font: Font(face: inter, size: 20)), in: 1 ..< 2)
         let runs = Fixtures.shaper.shape(text)
         #expect(runs.map(\.range) == [0 ..< 1, 1 ..< 2, 2 ..< 3, 3 ..< 5, 5 ..< 6, 6 ..< 8])
@@ -53,7 +53,7 @@ import Testing
         // Inter's fixture has no combining dot below; the base is drawn alone in its font.
         let inter = Fixtures.face(Fixtures.inter)
         let text = StyledText("a\u{323}b", style: TextStyle(font: Font(face: inter, size: 10)))
-        #expect(Fixtures.shaper.items(in: text).map(\.face) == [inter])
+        #expect(Fixtures.items(in: text).map(\.face) == [inter])
         // No font has this character at all, so it is drawn as the missing glyph.
         let missing = Fixtures.shaper.shape(StyledText("\u{4E00}", style: TextStyle(font: Font(face: inter, size: 10))))
         #expect(missing.flatMap(\.glyphs).map(\.id) == [0])

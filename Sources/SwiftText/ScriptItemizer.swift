@@ -1,3 +1,17 @@
+extension UnicodeTables {
+
+    /// The value a scalar has in a table of ranges: the low 11 bits of the last range that starts at
+    /// or before it.
+    static func value(of scalar: Unicode.Scalar, in ranges: [UInt32]) -> UInt32 {
+        var low = 0, high = ranges.count
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if ranges[middle] >> 11 <= scalar.value { low = middle } else { high = middle }
+        }
+        return ranges[low] & 0x7FF
+    }
+}
+
 /// Splits text where its script changes, as Unicode's Annex 24 describes: spaces, digits,
 /// punctuation and marks go with the script around them, and a closing bracket with its opening one.
 enum ScriptItemizer {
@@ -20,18 +34,11 @@ enum ScriptItemizer {
 
     /// The scripts a character is used in, its own first; empty for one used in any.
     static func scripts(of scalar: Unicode.Scalar) -> [String] {
-        let ranges = UnicodeTables.scriptRanges
-        // The last range that starts at or before the scalar.
-        var low = 0, high = ranges.count
-        while high - low > 1 {
-            let middle = (low + high) / 2
-            if ranges[middle] >> 11 <= scalar.value { low = middle } else { high = middle }
-        }
-        return sets[Int(ranges[low] & 0x7FF)]
+        sets[Int(UnicodeTables.value(of: scalar, in: UnicodeTables.scriptRanges))]
     }
 
     /// The bracket that pairs with a character, and whether the character opens the pair.
-    private static let brackets: [UInt32: (pair: UInt32, opens: Bool)] =
+    static let brackets: [UInt32: (pair: UInt32, opens: Bool)] =
         Dictionary(uniqueKeysWithValues: UnicodeTables.brackets.map { ($0.scalar, ($0.pair, $0.opens)) })
 
     static func runs(in units: [UInt16]) -> [Run] {

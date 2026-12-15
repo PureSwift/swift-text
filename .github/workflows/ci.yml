@@ -45,3 +45,20 @@ jobs:
         run: swift --version
       - name: Test (Address Sanitizer)
         run: swift test --sanitize=address --disable-xctest
+
+  conformance:
+    name: Unicode's tests
+    runs-on: ubuntu-latest
+    container: swift:6.4.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install HarfBuzz, FreeType and FontConfig
+        run: apt-get update && apt-get install -y curl libharfbuzz-dev libfreetype-dev libfontconfig-dev pkg-config
+      - name: Download Unicode's test files
+        run: |
+          mkdir ucd && cd ucd
+          for file in BidiTest.txt BidiCharacterTest.txt auxiliary/LineBreakTest.txt; do
+            curl -fsSL --retry 5 -O "https://www.unicode.org/Public/17.0.0/ucd/$file"
+          done
+      - name: Test
+        run: SWIFT_TEXT_UCD=$PWD/ucd swift test -c release -Xswiftc -enable-testing --disable-xctest --filter ConformanceTests

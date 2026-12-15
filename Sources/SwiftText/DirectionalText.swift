@@ -24,7 +24,6 @@ struct DirectionalText: Sendable {
         let string = String(decoding: units, as: UTF16.self)
         let scalars = Array(string.unicodeScalars)
         let scalarClasses = scalars.map(BidiClass.init)
-        let brackets = scalars.map(BidiAlgorithm.Bracket.init)
 
         var classes: [BidiClass] = [], levels: [UInt8] = []
         classes.reserveCapacity(units.count)
@@ -45,7 +44,7 @@ struct DirectionalText: Sendable {
             case .rightToLeft: 1
             } }
             paragraphs.append((levels.count, level))
-            let resolved = forced.map { [UInt8](repeating: $0, count: range.count) } ?? BidiAlgorithm.levels(of: Array(scalarClasses[range]), brackets: Array(brackets[range]), baseLevel: level)
+            let resolved = forced.map { [UInt8](repeating: $0, count: range.count) } ?? BidiAlgorithm.levels(of: Array(scalarClasses[range]), brackets: scalars[range].map(BidiAlgorithm.Bracket.init), baseLevel: level)
             for index in range {
                 for _ in 0 ..< UTF16.width(scalars[index]) {
                     classes.append(scalarClasses[index])

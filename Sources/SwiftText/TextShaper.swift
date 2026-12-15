@@ -14,7 +14,12 @@ public struct GlyphRun: Hashable, Sendable {
 
     /// An ISO 15924 code, such as `Latn`; `Zyyy` for text that has no letters.
     public let script: String
-    public let isRightToLeft: Bool
+
+    /// How deeply directions are nested where it is: even for text that runs left to right, and odd for
+    /// right to left. A line's runs are put in order by it.
+    public let level: UInt8
+
+    public var isRightToLeft: Bool { level % 2 == 1 }
 
     /// From left to right, whichever way the text reads.
     public let glyphs: [Glyph]
@@ -47,8 +52,7 @@ public struct Glyph: Hashable, Sendable {
     /// Where it is drawn from its place, as a mark is over its base.
     public let offset: Point
 
-    /// Whether the glyphs on either side of a line broken here would differ from these, so that both
-    /// lines must be shaped again.
+    /// Whether shaping the text on each side of a break here would give other glyphs or kerning.
     public let isUnsafeToBreak: Bool
 }
 
@@ -58,8 +62,7 @@ public struct Glyph: Hashable, Sendable {
 /// going to a fallback font, and each part is shaped by HarfBuzz. What was shaped is kept, so text
 /// measured again and again is shaped once. A shaper can be used from several threads at once.
 ///
-/// The direction of text is its script's. Text that mixes directions isn't put in order yet, and
-/// digits among right-to-left letters are set as those letters are.
+/// To break text into lines, and put text that mixes directions in order, use a ``Typesetter``.
 public final class TextShaper: Sendable {
 
     private let fallback: any FontFallback
@@ -73,9 +76,11 @@ public final class TextShaper: Sendable {
         cache = Mutex(ShapingCache(limit: cacheLimit))
     }
 
-    /// Shapes a text. The runs are in the order of the text, and together cover it.
-    public func shape(_ text: StyledText) -> [GlyphRun] {
-        items(in: text).map { shape($0, of: text) }
+    /// Shapes a text. The runs are in the order of the text, not of a line, and together cover it.
+    ///
+    /// - Parameter direction: The direction of its paragraphs.
+    public func shape(_ text: StyledText, direction: WritingDirection = .natural) -> [GlyphRun] {
+        items(in: text, directions: DirectionalText(text.units, direction: direction)).map { shape($0, of: text) }
     }
 
     // MARK: Splitting
@@ -85,10 +90,11 @@ public final class TextShaper: Sendable {
         var style: TextStyle
         var face: FontFace
         var script: String
+        var level: UInt8
     }
 
     /// The parts of a text that are shaped each on its own.
-    func items(in text: StyledText) -> [Item] {
+    func items(in text: StyledText, directions: DirectionalText) -> [Item] {
         var items: [Item] = []
         var scripts = ScriptItemizer.runs(in: text.units)[...]
         for run in text.runs {
@@ -99,11 +105,12 @@ public final class TextShaper: Sendable {
                 while let script = scripts.first, script.range.upperBound <= index { scripts.removeFirst() }
                 let script = scripts.first?.script ?? ScriptItemizer.common
                 let face = face(for: character, in: run.style)
+                let level = directions.levels[index]
                 if let last = items.last, last.range.upperBound == index, last.range.lowerBound >= run.range.lowerBound,
-                   last.face == face, last.script == script {
+                   last.face == face, last.script == script, last.level == level {
                     items[items.count - 1].range = last.range.lowerBound ..< end
                 } else {
-                    items.append(Item(range: index ..< end, style: run.style, face: face, script: script))
+                    items.append(Item(range: index ..< end, style: run.style, face: face, script: script, level: level))
                 }
                 index = end
             }
@@ -127,14 +134,17 @@ public final class TextShaper: Sendable {
     /// How many characters on each side of an item HarfBuzz looks at, which is no more than five.
     private static let contextLength = 10
 
-    private func shape(_ item: Item, of text: StyledText) -> GlyphRun {
-        let context = max(0, item.range.lowerBound - Self.contextLength)
-            ..< min(text.units.count, item.range.upperBound + Self.contextLength)
+    /// - Parameter joins: Whether letters at the item's ends join those beside it in the text.
+    func shape(_ item: Item, of text: StyledText, joins: Bool = true) -> GlyphRun {
+        let contextLength = joins ? Self.contextLength : 0
+        let context = max(0, item.range.lowerBound - contextLength)
+            ..< min(text.units.count, item.range.upperBound + contextLength)
         let key = ShapingCache.Key(
             face: item.face,
             units: Array(text.units[context]),
             range: item.range.lowerBound - context.lowerBound ..< item.range.upperBound - context.lowerBound,
             script: item.script,
+            isRightToLeft: item.level % 2 == 1,
             language: item.style.language,
             features: item.style.features
         )
@@ -153,7 +163,7 @@ public final class TextShaper: Sendable {
             style: item.style,
             font: font,
             script: item.script,
-            isRightToLeft: shaped.isRightToLeft,
+            level: item.level,
             glyphs: shaped.glyphs.map { glyph in
                 Glyph(id: glyph.glyph,
                       stringIndex: context.lowerBound + glyph.cluster,
@@ -177,7 +187,7 @@ public final class TextShaper: Sendable {
             utf16: units,
             range: key.range,
             features: key.features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) },
-            direction: script.direction,
+            direction: key.isRightToLeft ? .rightToLeft : .leftToRight,
             script: script,
             // Without a language HarfBuzz would take the process's, and shape differently by locale.
             language: Language(key.language ?? "und"),
@@ -205,7 +215,7 @@ public final class TextShaper: Sendable {
                 glyphs[index].cluster = min(glyphs[index].cluster, glyphs[index + 1].cluster)
             }
         }
-        return ShapedItem(glyphs: glyphs, isRightToLeft: script.direction == .rightToLeft)
+        return ShapedItem(glyphs: glyphs)
     }
 
     private static func scalar(at index: Int, in units: [UInt16]) -> Unicode.Scalar? {
@@ -230,7 +240,6 @@ struct ShapedItem: Sendable {
     }
 
     let glyphs: [Glyph]
-    let isRightToLeft: Bool
 }
 
 /// The items shaped lately. It holds two generations: when the new one is half the limit the old one
@@ -243,6 +252,7 @@ struct ShapingCache: Sendable {
         let units: [UInt16]
         let range: Range<Int>
         let script: String
+        let isRightToLeft: Bool
         let language: String?
         let features: [FontFeature]
     }

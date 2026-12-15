@@ -120,15 +120,17 @@ public struct Box: Hashable, Sendable {
 /// to left.
 public struct TabStops: Hashable, Sendable {
 
-    /// The stops, from the first on.
-    public var stops: [TabStop]
+    /// The stops, from the first on. With `nil`, Core Text's own: twelve, 28 points apart.
+    public var stops: [TabStop]?
 
     /// How far apart the stops after the last of ``stops`` are. With `0` there are none, and tabs past
     /// the last take no room.
     public var interval: Double
 
-    public init(_ stops: [TabStop] = [], interval: Double = 28) {
-        self.stops = stops.sorted { $0.position < $1.position }
+    private static let standard = (1 ... 12).map { TabStop(at: 28 * Double($0)) }
+
+    public init(_ stops: [TabStop]? = nil, interval: Double = 0) {
+        self.stops = stops?.sorted { $0.position < $1.position }
         self.interval = interval
     }
 
@@ -136,6 +138,7 @@ public struct TabStops: Hashable, Sendable {
     func stop(after place: Double) -> TabStop? {
         // A place that is a stop's, but for rounding, is at it.
         let place = place + 1e-6
+        let stops = stops ?? Self.standard
         if let stop = stops.first(where: { $0.position > place }) { return stop }
         guard interval > 0 else { return nil }
         let last = stops.last?.position ?? 0

@@ -1,3 +1,5 @@
+import Synchronization
+
 /// Breaks a text into lines, and puts each line's glyphs in order.
 ///
 /// The text is shaped once, when the typesetter is made. A line takes its part of those glyphs as they
@@ -16,8 +18,18 @@ public final class Typesetter: Sendable {
     private let items: [TextShaper.Item]
     private let runs: [GlyphRun]
 
-    /// What may come before each unit, and at the end.
-    private let breaks: [LineBreaker.Opportunity]
+    /// What may come before each unit, and at the end. They are found when first asked for, as text
+    /// that is all one line never needs them.
+    private var breaks: [LineBreaker.Opportunity] {
+        knownBreaks.withLock { known in
+            if let known { return known }
+            let breaks = LineBreaker.opportunities(in: text.units, words: words)
+            known = breaks
+            return breaks
+        }
+    }
+    private let knownBreaks = Mutex<[LineBreaker.Opportunity]?>(nil)
+    private let words: WordFinder?
 
     /// Whether a user-perceived character starts at each unit; true at the end.
     private let startsCharacter: [Bool]
@@ -48,7 +60,7 @@ public final class Typesetter: Sendable {
         directions = DirectionalText(text.units, direction: direction, level: level)
         items = shaper.items(in: text, directions: directions)
         runs = items.map { shaper.shape($0, of: text) }
-        breaks = LineBreaker.opportunities(in: text.units, words: words)
+        self.words = words
 
         tabs = text.units.indices.filter { text.units[$0] == 0x09 }
 
@@ -98,7 +110,7 @@ public final class Typesetter: Sendable {
         var index = run.range.lowerBound
         for scalar in String(decoding: units[run.range], as: UTF16.self).unicodeScalars {
             let next = index + UTF16.width(scalar)
-            if scalar.properties.isDefaultIgnorableCodePoint {
+            if scalar.isIgnorable {
                 // Before one that shows nothing is as good as after it.
                 if next < run.range.upperBound ? canSplit[next] : true { canSplit[index] = true }
             }
@@ -116,6 +128,7 @@ public final class Typesetter: Sendable {
     public func lineBreak(from start: Int, width: Double, offset: Double = 0) -> Int {
         precondition(start >= 0 && start <= text.units.count, "The line starts outside the text")
         guard start < text.units.count else { return start }
+        let breaks = breaks
         var best: Int?
         for end in start + 1 ... text.units.count where breaks[end] != .prohibited && startsCharacter[end] {
             guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset) <= width + Self.slack else { break }
@@ -140,6 +153,7 @@ public final class Typesetter: Sendable {
     public func clusterBreak(from start: Int, width: Double, offset: Double = 0) -> Int {
         precondition(start >= 0 && start <= text.units.count, "The line starts outside the text")
         guard start < text.units.count else { return start }
+        let breaks = breaks
         var best: Int?
         for end in start + 1 ... text.units.count where startsCharacter[end] {
             guard best == nil || self.width(of: start ..< end, offset: offset) <= width + Self.slack else { break }

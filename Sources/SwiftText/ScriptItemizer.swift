@@ -34,18 +34,27 @@ enum ScriptItemizer {
 
     /// The scripts a character is used in, its own first; empty for one used in any.
     static func scripts(of scalar: Unicode.Scalar) -> [String] {
-        sets[Int(UnicodeTables.value(of: scalar, in: UnicodeTables.scriptRanges))]
+        sets[set(of: scalar)]
+    }
+
+    private static func set(of scalar: Unicode.Scalar) -> Int {
+        Int(UnicodeTables.value(of: scalar, in: UnicodeTables.scriptRanges))
     }
 
     /// The bracket that pairs with a character, and whether the character opens the pair.
     static let brackets: [UInt32: (pair: UInt32, opens: Bool)] =
         Dictionary(uniqueKeysWithValues: UnicodeTables.brackets.map { ($0.scalar, ($0.pair, $0.opens)) })
 
+    /// The sets that have a bracket in them, which must be looked at each time.
+    private static let setsWithBrackets = Set(brackets.keys.compactMap(Unicode.Scalar.init).map(set))
+
     static func runs(in units: [UInt16]) -> [Run] {
         var runs: [Run] = []
         var start = 0
         // The scripts the run so far could be in; empty while any would do.
         var candidates: [String] = []
+        // The set the candidates were last cut down to: more of its characters change nothing.
+        var last: Int?
         // Brackets still open: the one that would close each, and the run it opened in with the
         // script that run was in, if known by then.
         var open: [(closing: UInt32, run: Int, script: String?)] = []
@@ -60,7 +69,9 @@ enum ScriptItemizer {
         var index = 0
         for scalar in String(decoding: units, as: UTF16.self).unicodeScalars {
             defer { index += UTF16.width(scalar) }
-            var scripts = Self.scripts(of: scalar)
+            let set = Self.set(of: scalar)
+            if set == last, !setsWithBrackets.contains(set) { continue }
+            var scripts = sets[set]
             if let bracket = brackets[scalar.value] {
                 if bracket.opens {
                     open.append((bracket.pair, runs.count, candidates.first))
@@ -75,6 +86,7 @@ enum ScriptItemizer {
                 }
             }
             guard !scripts.isEmpty else { continue }
+            last = set
             if candidates.isEmpty {
                 candidates = scripts
                 continue

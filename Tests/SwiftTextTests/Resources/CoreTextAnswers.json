@@ -1,0 +1,2061 @@
+[
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 1,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 24,
+          "stringIndex" : 1,
+          "x" : 62.158203125,
+          "y" : 0
+        }
+      ],
+      "width" : 131.15234375
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "AV"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 29,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 31,
+          "stringIndex" : 1,
+          "x" : 56.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 2,
+          "x" : 117.3828125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 337,
+          "stringIndex" : 3,
+          "x" : 145.5078125,
+          "y" : 0
+        }
+      ],
+      "width" : 240.91796875
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "ab ->"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 29,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 1,
+          "x" : 56.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 31,
+          "stringIndex" : 2,
+          "x" : 56.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 3,
+          "x" : 117.3828125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 32,
+          "stringIndex" : 4,
+          "x" : 117.3828125,
+          "y" : 0
+        }
+      ],
+      "width" : 174.51171875
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "a\tb\nc"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 29,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 31,
+          "stringIndex" : 2,
+          "x" : 56.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 32,
+          "stringIndex" : 4,
+          "x" : 117.3828125,
+          "y" : 0
+        }
+      ],
+      "width" : 174.51171875
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "a​b­c‍"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 22,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 62,
+          "stringIndex" : 1,
+          "x" : 58.30078125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 51,
+          "stringIndex" : 2,
+          "x" : 114.501953125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 34,
+          "stringIndex" : 3,
+          "x" : 175.732421875,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 4,
+          "x" : 234.033203125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 1,
+          "stringIndex" : 5,
+          "x" : 262.158203125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 24,
+          "stringIndex" : 6,
+          "x" : 324.31640625,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 1,
+          "stringIndex" : 7,
+          "x" : 386.474609375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 22,
+          "stringIndex" : 8,
+          "x" : 446.97265625,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 1,
+          "stringIndex" : 9,
+          "x" : 503.02734375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 20,
+          "stringIndex" : 10,
+          "x" : 572.021484375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 157,
+          "stringIndex" : 11,
+          "x" : 636.376953125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 12,
+          "x" : 665.185546875,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 22,
+          "stringIndex" : 13,
+          "x" : 693.310546875,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 50,
+          "stringIndex" : 14,
+          "x" : 750.048828125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 158,
+          "stringIndex" : 15,
+          "x" : 810.009765625,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 16,
+          "x" : 838.818359375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 35,
+          "stringIndex" : 17,
+          "x" : 866.943359375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 41,
+          "stringIndex" : 18,
+          "x" : 903.955078125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 19,
+          "x" : 928.173828125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 35,
+          "stringIndex" : 20,
+          "x" : 956.298828125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 35,
+          "stringIndex" : 21,
+          "x" : 989.404296875,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 46,
+          "stringIndex" : 22,
+          "x" : 1026.416015625,
+          "y" : 0
+        }
+      ],
+      "width" : 1050.634765625
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "Type AVATAR, To. fi ffl"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 1,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 24,
+          "stringIndex" : 1,
+          "x" : 62.158203125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 2,
+          "x" : 131.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 152,
+          "stringIndex" : 3,
+          "x" : 159.27734375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 163,
+          "stringIndex" : 4,
+          "x" : 205.2734375,
+          "y" : 0
+        }
+      ],
+      "width" : 271.435546875
+    },
+    "shapingCase" : {
+      "features" : {
+        "calt" : 0
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "AV ->"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 82,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 83,
+          "stringIndex" : 1,
+          "x" : 64.84375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 84,
+          "stringIndex" : 2,
+          "x" : 129.6875,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 85,
+          "stringIndex" : 3,
+          "x" : 194.53125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 86,
+          "stringIndex" : 4,
+          "x" : 259.375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 87,
+          "stringIndex" : 5,
+          "x" : 324.21875,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 88,
+          "stringIndex" : 6,
+          "x" : 389.0625,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 89,
+          "stringIndex" : 7,
+          "x" : 453.90625,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 90,
+          "stringIndex" : 8,
+          "x" : 518.75,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 81,
+          "stringIndex" : 9,
+          "x" : 583.59375,
+          "y" : 0
+        }
+      ],
+      "width" : 648.4375
+    },
+    "shapingCase" : {
+      "features" : {
+        "tnum" : 1
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "1234567890"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+
+      ],
+      "width" : 0
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : ""
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 109,
+          "stringIndex" : 3,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 96,
+          "stringIndex" : 1,
+          "x" : 48.400000000000006,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 137,
+          "stringIndex" : 0,
+          "x" : 108.30000000000001,
+          "y" : 0
+        }
+      ],
+      "width" : 186.70000000000002
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansArabic-Subset",
+      "text" : "سلام"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 110,
+          "stringIndex" : 11,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 82,
+          "stringIndex" : 10,
+          "x" : 56.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 185,
+          "stringIndex" : 9,
+          "x" : 107,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 94,
+          "stringIndex" : 8,
+          "x" : 144.3,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 4,
+          "stringIndex" : 7,
+          "x" : 174.3,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 1,
+          "stringIndex" : 6,
+          "x" : 224.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 109,
+          "stringIndex" : 5,
+          "x" : 250.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 96,
+          "stringIndex" : 3,
+          "x" : 299,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 138,
+          "stringIndex" : 2,
+          "x" : 358.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 93,
+          "stringIndex" : 1,
+          "x" : 443.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 6,
+          "stringIndex" : 0,
+          "x" : 469.9,
+          "y" : 0
+        }
+      ],
+      "width" : 493.70000000000005
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansArabic-Subset",
+      "text" : "السلام عليكم"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 153,
+          "stringIndex" : 12,
+          "x" : 18.8,
+          "y" : -9.600000000000001
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 110,
+          "stringIndex" : 11,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 30,
+          "stringIndex" : 10,
+          "x" : 55.800000000000004,
+          "y" : 15.200000000000001
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 82,
+          "stringIndex" : 9,
+          "x" : 56.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 84,
+          "stringIndex" : 8,
+          "x" : 103.5,
+          "y" : -19.1
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 21,
+          "stringIndex" : 7,
+          "x" : 107,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 1,
+          "stringIndex" : 6,
+          "x" : 133.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 32,
+          "stringIndex" : 5,
+          "x" : 167.8,
+          "y" : -7.6000000000000005
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 109,
+          "stringIndex" : 4,
+          "x" : 159.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 96,
+          "stringIndex" : 2,
+          "x" : 208.3,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 47,
+          "stringIndex" : 1,
+          "x" : 294.80000000000007,
+          "y" : -12.600000000000001
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 137,
+          "stringIndex" : 0,
+          "x" : 268.20000000000005,
+          "y" : 0
+        }
+      ],
+      "width" : 346.6
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansArabic-Subset",
+      "text" : "سَلامٌ بِكُمْ"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 29,
+          "stringIndex" : 7,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 47,
+          "stringIndex" : 5,
+          "x" : 65.2,
+          "y" : 10.399999999999999
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 142,
+          "stringIndex" : 6,
+          "x" : 66,
+          "y" : -9.600000000000001
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 112,
+          "stringIndex" : 4,
+          "x" : 53.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 47,
+          "stringIndex" : 3,
+          "x" : 110.4,
+          "y" : -10.600000000000001
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 66,
+          "stringIndex" : 2,
+          "x" : 111,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 30,
+          "stringIndex" : 1,
+          "x" : 187.7,
+          "y" : -10
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 111,
+          "stringIndex" : 0,
+          "x" : 174.7,
+          "y" : 0
+        }
+      ],
+      "width" : 227.2
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansArabic-Subset",
+      "text" : "مُحَمَّد"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 19,
+          "stringIndex" : 5,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 1,
+          "stringIndex" : 4,
+          "x" : 99.30000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 19,
+          "stringIndex" : 3,
+          "x" : 99.30000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 1,
+          "stringIndex" : 2,
+          "x" : 198.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 1,
+          "stringIndex" : 1,
+          "x" : 224.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 21,
+          "stringIndex" : 0,
+          "x" : 224.60000000000002,
+          "y" : 0
+        }
+      ],
+      "width" : 251.5
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansArabic-Subset",
+      "text" : "ب‍ ب‌ب"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 127,
+          "stringIndex" : 6,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 6,
+          "stringIndex" : 5,
+          "x" : 43.400000000000006,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 166,
+          "stringIndex" : 4,
+          "x" : 67.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 72,
+          "stringIndex" : 3,
+          "x" : 120.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 1,
+          "stringIndex" : 2,
+          "x" : 177.8,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 7,
+          "stringIndex" : 1,
+          "x" : 203.8,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansArabic-Subset",
+          "id" : 111,
+          "stringIndex" : 0,
+          "x" : 232.9,
+          "y" : 0
+        }
+      ],
+      "width" : 285.40000000000003
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansArabic-Subset",
+      "text" : "ما هذا؟"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 21,
+          "stringIndex" : 8,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 49,
+          "stringIndex" : 7,
+          "x" : 68.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 112,
+          "stringIndex" : 6,
+          "x" : 120.60000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 8,
+          "stringIndex" : 5,
+          "x" : 150.70000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 98,
+          "stringIndex" : 4,
+          "x" : 210.00000000000003,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 21,
+          "stringIndex" : 3,
+          "x" : 237.00000000000003,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 112,
+          "stringIndex" : 2,
+          "x" : 304.40000000000003,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 49,
+          "stringIndex" : 1,
+          "x" : 334.50000000000006,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 88,
+          "stringIndex" : 0,
+          "x" : 386.70000000000005,
+          "y" : 0
+        }
+      ],
+      "width" : 459.70000000000005
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansHebrew-Subset",
+      "text" : "שלום עולם"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 21,
+          "stringIndex" : 6,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 41,
+          "stringIndex" : 5,
+          "x" : 76.60000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 112,
+          "stringIndex" : 4,
+          "x" : 67.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 49,
+          "stringIndex" : 3,
+          "x" : 97.5,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 72,
+          "stringIndex" : 1,
+          "x" : 172.39999999999998,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 92,
+          "stringIndex" : 2,
+          "x" : 203.6,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 88,
+          "stringIndex" : 0,
+          "x" : 149.7,
+          "y" : 0
+        }
+      ],
+      "width" : 222.7
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansHebrew-Subset",
+      "text" : "שָׁלוֹם"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 99,
+          "stringIndex" : 10,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 126,
+          "stringIndex" : 9,
+          "x" : 66.5,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 40,
+          "stringIndex" : 7,
+          "x" : 124.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 92,
+          "stringIndex" : 8,
+          "x" : 149.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 88,
+          "stringIndex" : 6,
+          "x" : 96,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 1,
+          "stringIndex" : 5,
+          "x" : 167,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 109,
+          "stringIndex" : 4,
+          "x" : 257,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 79,
+          "stringIndex" : 3,
+          "x" : 230.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 87,
+          "stringIndex" : 1,
+          "x" : 299.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 13,
+          "stringIndex" : 2,
+          "x" : 292.6,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 10,
+          "stringIndex" : 0,
+          "x" : 280,
+          "y" : 0
+        }
+      ],
+      "width" : 337.2
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansHebrew-Subset",
+      "text" : "בְּרֵאשִׁית"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 446,
+          "stringIndex" : 1,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 84,
+          "stringIndex" : 0,
+          "x" : 25.900000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 150,
+          "stringIndex" : 2,
+          "x" : 79,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 69,
+          "stringIndex" : 4,
+          "x" : 109.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 29,
+          "stringIndex" : 5,
+          "x" : 163,
+          "y" : 0
+        }
+      ],
+      "width" : 188.9
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansDevanagari-Subset",
+      "text" : "हिन्दी"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 86,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 447,
+          "stringIndex" : 6,
+          "x" : 71.7,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 209,
+          "stringIndex" : 3,
+          "x" : 97.60000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 77,
+          "stringIndex" : 7,
+          "x" : 152.8,
+          "y" : 0
+        }
+      ],
+      "width" : 210.79999999999998
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansDevanagari-Subset",
+      "text" : "क्षत्रिय"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 71,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 76,
+          "stringIndex" : 1,
+          "x" : 55.5,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 161,
+          "stringIndex" : 2,
+          "x" : 115.30000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 67,
+          "stringIndex" : 4,
+          "x" : 154.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 36,
+          "stringIndex" : 5,
+          "x" : 211.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 6,
+          "x" : 211.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 392,
+          "stringIndex" : 7,
+          "x" : 237.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 447,
+          "stringIndex" : 10,
+          "x" : 290.3,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 71,
+          "stringIndex" : 9,
+          "x" : 316.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 77,
+          "stringIndex" : 11,
+          "x" : 371.7,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 27,
+          "stringIndex" : 12,
+          "x" : 429.7,
+          "y" : 0
+        }
+      ],
+      "width" : 455.6
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansDevanagari-Subset",
+      "text" : "नमस्ते दुनिया"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 52,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 76,
+          "stringIndex" : 3,
+          "x" : 76.80000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 408,
+          "stringIndex" : 1,
+          "x" : 136.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 4,
+          "x" : 136.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 70,
+          "stringIndex" : 5,
+          "x" : 162.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 76,
+          "stringIndex" : 8,
+          "x" : 224.10000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 545,
+          "stringIndex" : 9,
+          "x" : 283.90000000000003,
+          "y" : 0
+        }
+      ],
+      "width" : 309.79999999999995
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansDevanagari-Subset",
+      "text" : "कर्म धर्मी"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 87,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 27,
+          "stringIndex" : 3,
+          "x" : 64.10000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 71,
+          "stringIndex" : 4,
+          "x" : 90.00000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 5,
+          "x" : 145.5,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 447,
+          "stringIndex" : 7,
+          "x" : 171.5,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 80,
+          "stringIndex" : 6,
+          "x" : 197.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 355,
+          "stringIndex" : 8,
+          "x" : 253,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 27,
+          "stringIndex" : 11,
+          "x" : 316,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 495,
+          "stringIndex" : 15,
+          "x" : 341.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 68,
+          "stringIndex" : 14,
+          "x" : 367.79999999999995,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 625,
+          "stringIndex" : 12,
+          "x" : 431.69999999999993,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 77,
+          "stringIndex" : 16,
+          "x" : 431.69999999999993,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 27,
+          "stringIndex" : 17,
+          "x" : 489.69999999999993,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 414,
+          "stringIndex" : 18,
+          "x" : 515.5999999999999,
+          "y" : 0
+        }
+      ],
+      "width" : 515.5999999999999
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansDevanagari-Subset",
+      "text" : "ज्ञान विद्यार्थियों"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 110,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 111,
+          "stringIndex" : 1,
+          "x" : 52,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 112,
+          "stringIndex" : 2,
+          "x" : 104,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 3,
+          "x" : 156,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 137,
+          "stringIndex" : 4,
+          "x" : 182,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 6,
+          "x" : 237,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 82,
+          "stringIndex" : 7,
+          "x" : 237,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 8,
+          "x" : 294.8,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 52,
+          "stringIndex" : 9,
+          "x" : 320.8,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 99,
+          "stringIndex" : 10,
+          "x" : 375.5,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 1,
+          "stringIndex" : 11,
+          "x" : 397.6,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 82,
+          "stringIndex" : 12,
+          "x" : 397.6,
+          "y" : 0
+        }
+      ],
+      "width" : 455.4000000000001
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansDevanagari-Subset",
+      "text" : "१२३ क्‍ष क्‌ष"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 98,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 116,
+          "stringIndex" : 1,
+          "x" : 57.2,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 42,
+          "stringIndex" : 2,
+          "x" : 107.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 98,
+          "stringIndex" : 3,
+          "x" : 106.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 10,
+          "stringIndex" : 4,
+          "x" : 163.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 82,
+          "stringIndex" : 5,
+          "x" : 225.20000000000002,
+          "y" : 0
+        }
+      ],
+      "width" : 225.20000000000002
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansThai-Subset",
+      "text" : "สวัสดี"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 59,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 82,
+          "stringIndex" : 1,
+          "x" : 61.300000000000004,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 46,
+          "stringIndex" : 2,
+          "x" : 61.300000000000004,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 99,
+          "stringIndex" : 3,
+          "x" : 61.300000000000004,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 59,
+          "stringIndex" : 4,
+          "x" : 87.30000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 55,
+          "stringIndex" : 5,
+          "x" : 148.60000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 46,
+          "stringIndex" : 5,
+          "x" : 145.70000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 74,
+          "stringIndex" : 6,
+          "x" : 148.60000000000002,
+          "y" : 0
+        }
+      ],
+      "width" : 189.20000000000002
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansThai-Subset",
+      "text" : "นี้ น้ำ"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 105,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 82,
+          "stringIndex" : 1,
+          "x" : 60.60000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 41,
+          "stringIndex" : 2,
+          "x" : 60.60000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 59,
+          "stringIndex" : 3,
+          "x" : 60.900000000000006,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 82,
+          "stringIndex" : 4,
+          "x" : 122.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 41,
+          "stringIndex" : 5,
+          "x" : 122.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 99,
+          "stringIndex" : 6,
+          "x" : 122.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 66,
+          "stringIndex" : 7,
+          "x" : 148.20000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 91,
+          "stringIndex" : 8,
+          "x" : 213.10000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 44,
+          "stringIndex" : 9,
+          "x" : 213.10000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 77,
+          "stringIndex" : 10,
+          "x" : 213,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 17,
+          "stringIndex" : 11,
+          "x" : 241.9,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 119,
+          "stringIndex" : 12,
+          "x" : 300.6,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 39,
+          "stringIndex" : 13,
+          "x" : 391.5,
+          "y" : 0
+        }
+      ],
+      "width" : 391.5
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "NotoSansThai-Subset",
+      "text" : "ที่นี่ ผู้ใหญ่"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 29,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 31,
+          "stringIndex" : 1,
+          "x" : 56.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 2,
+          "x" : 117.3828125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 98,
+          "stringIndex" : 3,
+          "x" : 145.5078125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 116,
+          "stringIndex" : 4,
+          "x" : 202.7078125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 42,
+          "stringIndex" : 5,
+          "x" : 252.90781249999998,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 98,
+          "stringIndex" : 6,
+          "x" : 251.90781249999998,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 10,
+          "stringIndex" : 7,
+          "x" : 309.10781249999997,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansThai-Subset",
+          "id" : 82,
+          "stringIndex" : 8,
+          "x" : 370.7078125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 9,
+          "x" : 370.7078125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 29,
+          "stringIndex" : 10,
+          "x" : 398.8328125,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 31,
+          "stringIndex" : 11,
+          "x" : 454.98515625,
+          "y" : 0
+        }
+      ],
+      "width" : 516.215625
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "ab สวัสดี ab"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 29,
+          "stringIndex" : 0,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 31,
+          "stringIndex" : 1,
+          "x" : 56.15234375,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 2,
+          "x" : 117.3828125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 446,
+          "stringIndex" : 4,
+          "x" : 145.5078125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 84,
+          "stringIndex" : 3,
+          "x" : 171.4078125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 150,
+          "stringIndex" : 5,
+          "x" : 224.5078125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 69,
+          "stringIndex" : 7,
+          "x" : 255.4078125,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansDevanagari-Subset",
+          "id" : 29,
+          "stringIndex" : 8,
+          "x" : 308.5078125,
+          "y" : 0
+        }
+      ],
+      "width" : 334.4078125
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "ab हिन्दी"
+    }
+  },
+  {
+    "line" : {
+      "glyphs" : [
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 21,
+          "stringIndex" : 8,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 49,
+          "stringIndex" : 7,
+          "x" : 68.4,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 112,
+          "stringIndex" : 6,
+          "x" : 120.60000000000001,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 8,
+          "stringIndex" : 5,
+          "x" : 150.70000000000002,
+          "y" : 0
+        },
+        {
+          "font" : "Inter-Regular-Shaping",
+          "id" : 330,
+          "stringIndex" : 4,
+          "x" : 210.00000000000003,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 21,
+          "stringIndex" : 3,
+          "x" : 238.12500000000003,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 112,
+          "stringIndex" : 2,
+          "x" : 305.52500000000003,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 49,
+          "stringIndex" : 1,
+          "x" : 335.62500000000006,
+          "y" : 0
+        },
+        {
+          "font" : "NotoSansHebrew-Subset",
+          "id" : 88,
+          "stringIndex" : 0,
+          "x" : 387.82500000000005,
+          "y" : 0
+        }
+      ],
+      "width" : 460.82500000000005
+    },
+    "shapingCase" : {
+      "features" : {
+
+      },
+      "font" : "Inter-Regular-Shaping",
+      "text" : "שלום עולם"
+    }
+  }
+]

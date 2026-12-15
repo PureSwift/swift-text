@@ -1,5 +1,5 @@
 import Foundation
-import SwiftText
+@testable import SwiftText
 
 /// The fonts in `Resources`, all under the SIL Open Font License: Inter (`Inter-OFL.txt`), and parts
 /// of Noto Sans' Arabic, Devanagari, Hebrew and Thai (`Noto-OFL.txt`).
@@ -25,4 +25,8 @@ enum Fixtures {
 
     /// A shaper that falls back only to the fonts here, so results don't depend on the machine's.
     static let shaper = TextShaper(fallback: FallbackList(all.map(face)))
+
+    static func items(in text: StyledText) -> [TextShaper.Item] {
+        shaper.items(in: text, directions: DirectionalText(text.units, direction: .natural))
+    }
 }

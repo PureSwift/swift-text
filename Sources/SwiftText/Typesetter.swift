@@ -26,6 +26,9 @@ public final class Typesetter: Sendable {
     /// by these, as Core Text's are, so a ligature's width counts as its first character's.
     private let advances: [Double]
 
+    /// Where the text's tabs are.
+    private let tabs: [Int]
+
     /// Whether the glyphs of the text before each unit are apart from those after it; true at the end.
     private let canSplit: [Bool]
 
@@ -34,15 +37,20 @@ public final class Typesetter: Sendable {
 
     /// - Parameters:
     ///   - direction: The direction of the text's paragraphs.
+    ///   - level: If not `nil`, all of the text runs left to right (`0`) or right to left (`1`), whatever
+    ///     its letters.
     ///   - words: Finds words in Thai, Lao, Khmer and Burmese. Without it such text breaks at spaces, or
     ///     between any two characters if it must.
-    public init(_ text: StyledText, direction: WritingDirection = .natural, shaper: TextShaper, words: WordFinder? = nil) {
+    public init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil, shaper: TextShaper,
+                words: WordFinder? = nil) {
         self.text = text
         self.shaper = shaper
-        directions = DirectionalText(text.units, direction: direction)
+        directions = DirectionalText(text.units, direction: direction, level: level)
         items = shaper.items(in: text, directions: directions)
         runs = items.map { shaper.shape($0, of: text) }
         breaks = LineBreaker.opportunities(in: text.units, words: words)
+
+        tabs = text.units.indices.filter { text.units[$0] == 0x09 }
 
         let count = text.units.count
         var starts = [Bool](repeating: false, count: count + 1)
@@ -59,7 +67,7 @@ public final class Typesetter: Sendable {
         canSplit[count] = true
         var isUnsafe = [Bool](repeating: false, count: count + 1)
         for run in runs {
-            for glyph in run.glyphs {
+            for glyph in run.glyphs where text.units[glyph.stringIndex] != 0x09 || run.style.box != nil {
                 widths[glyph.stringIndex] += glyph.advance
                 if glyph.isUnsafeToBreak { isUnsafe[glyph.stringIndex] = true }
             }
@@ -103,30 +111,38 @@ public final class Typesetter: Sendable {
     /// Where a line that starts at `start` ends to fit `width`: after a word, or at the end of a
     /// paragraph if that is sooner. Spaces at its end may go past `width`. A word that doesn't fit by
     /// itself is broken between characters, with one on the line at least.
-    public func lineBreak(from start: Int, width: Double) -> Int {
+    ///
+    /// - Parameter offset: How far the line starts from where its tab stops are measured.
+    public func lineBreak(from start: Int, width: Double, offset: Double = 0) -> Int {
         precondition(start >= 0 && start <= text.units.count, "The line starts outside the text")
         guard start < text.units.count else { return start }
         var best: Int?
         for end in start + 1 ... text.units.count where breaks[end] != .prohibited && startsCharacter[end] {
-            guard self.width(of: start ..< contentEnd(of: start ..< end)) <= width + Self.slack else { break }
+            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset) <= width + Self.slack else { break }
             best = end
             if breaks[end] == .mandatory { break }
         }
-        if let best { return best }
+        if let best {
+            // Spaces may go past the width, but a tab that starts past it is for the next line.
+            let content = contentEnd(of: start ..< best)
+            return tabs[tabs.partitioningIndex { $0 >= max(content, start + 1) }...].first {
+                $0 >= best || self.width(of: start ..< $0, offset: offset) > width + Self.slack
+            }.map { min($0, best) } ?? best
+        }
         // The spaces after the last character that fits go with it.
-        var end = clusterBreak(from: start, width: width)
+        var end = clusterBreak(from: start, width: width, offset: offset)
         while end < text.units.count, breaks[end] != .mandatory, isSpace(end) { end += 1 }
         return end
     }
 
     /// Where a line that starts at `start` ends to fit `width`, broken between any two characters, or at
     /// the end of a paragraph if that is sooner. It has one character at least.
-    public func clusterBreak(from start: Int, width: Double) -> Int {
+    public func clusterBreak(from start: Int, width: Double, offset: Double = 0) -> Int {
         precondition(start >= 0 && start <= text.units.count, "The line starts outside the text")
         guard start < text.units.count else { return start }
         var best: Int?
         for end in start + 1 ... text.units.count where startsCharacter[end] {
-            guard best == nil || self.width(of: start ..< end) <= width + Self.slack else { break }
+            guard best == nil || self.width(of: start ..< end, offset: offset) <= width + Self.slack else { break }
             best = end
             if breaks[end] == .mandatory { break }
         }
@@ -148,8 +164,48 @@ public final class Typesetter: Sendable {
     /// Sums of advances differ in their last digits from the same width added up in another order.
     private static let slack = 1e-6
 
-    private func width(of range: Range<Int>) -> Double {
-        advances[range.upperBound] - advances[range.lowerBound]
+    /// - Parameter offset: How far the text starts from where its line's tab stops are measured.
+    private func width(of range: Range<Int>, offset: Double) -> Double {
+        tabWidths(in: range, offset: offset).reduce(advances[range.upperBound] - advances[range.lowerBound]) { $0 + $1.width }
+    }
+
+    /// The tabs in a line, each with the room it takes.
+    private func tabWidths(in range: Range<Int>, offset: Double) -> [(index: Int, width: Double)] {
+        var number = tabs.partitioningIndex { $0 >= range.lowerBound }
+        guard number < tabs.count, tabs[number] < range.upperBound else { return [] }
+        var widths: [(index: Int, width: Double)] = []
+        var place = offset, start = range.lowerBound
+        while number < tabs.count, tabs[number] < range.upperBound {
+            let tab = tabs[number]
+            number += 1
+            let style = runs[items.partitioningIndex { $0.range.upperBound > tab }].style
+            guard style.box == nil else { continue }
+            place += advances[tab] - advances[start]
+            start = tab
+            let next = number < tabs.count ? min(tabs[number], range.upperBound) : range.upperBound
+            var width = 0.0
+            if let stop = style.tabs.stop(after: place) {
+                width = max(0, stop.position - place - room(beforeStopOf: stop, for: tab + 1 ..< next))
+            }
+            widths.append((tab, width))
+            place += width
+        }
+        return widths
+    }
+
+    /// How much of the text after a tab goes before the tab's stop.
+    private func room(beforeStopOf stop: TabStop, for range: Range<Int>) -> Double {
+        if !stop.terminators.isEmpty, stop.alignment == .end,
+           let end = range.first(where: { Unicode.Scalar(text.units[$0]).map(stop.terminators.contains) ?? false }) {
+            // The terminator itself is in the middle of the stop.
+            return (advances[end] + advances[end + 1]) / 2 - advances[range.lowerBound]
+        }
+        let width = advances[range.upperBound] - advances[range.lowerBound]
+        return switch stop.alignment {
+        case .start: 0
+        case .center: width / 2
+        case .end: width
+        }
     }
 
     /// Whether a unit is a space or line end, which may go past the end of a line.
@@ -169,11 +225,23 @@ public final class Typesetter: Sendable {
     // MARK: Lines
 
     /// A line of part of the text, which is drawn as a line wherever it ends.
-    public func line(_ range: Range<Int>) -> Line {
+    ///
+    /// - Parameter offset: How far the line starts from where its tab stops are measured.
+    public func line(_ range: Range<Int>, offset: Double = 0) -> Line {
         precondition(range.lowerBound >= 0 && range.upperBound <= text.units.count, "The range is outside the text")
-        let baseLevel = directions.paragraphLevel(at: range.lowerBound)
-        let levels = directions.levels(inLine: range)
+        return line(range, of: parts(of: range, offset: offset).map { LinePart(run: $0) })
+    }
 
+    /// A run in a line, before the line is put in order.
+    private struct LinePart {
+        var run: GlyphRun
+        /// Whether it is of a token, for text that is left out.
+        var isToken = false
+    }
+
+    /// The runs of a line, in the order of the text.
+    private func parts(of range: Range<Int>, offset: Double) -> [GlyphRun] {
+        let levels = directions.levels(inLine: range)
         var parts: [GlyphRun] = []
         for number in items.partitioningIndex(where: { $0.range.upperBound > range.lowerBound }) ..< items.count {
             let item = items[number], run = runs[number]
@@ -187,21 +255,160 @@ public final class Typesetter: Sendable {
                 start = end
             }
         }
-        let order = BidiAlgorithm.visualOrder(of: parts.map(\.level))
+        var number = 0
+        for (index, width) in tabWidths(in: range, offset: offset) {
+            while parts[number].range.upperBound <= index { number += 1 }
+            for position in parts[number].glyphs.indices where parts[number].glyphs[position].stringIndex == index {
+                parts[number].glyphs[position].advance = width
+            }
+        }
+        return parts
+    }
+
+    /// Puts a line's runs in order.
+    private func line(_ range: Range<Int>, of parts: [LinePart]) -> Line {
+        let baseLevel = directions.paragraphLevel(at: range.lowerBound)
+        let order = BidiAlgorithm.visualOrder(of: parts.map(\.run.level))
         let content = contentEnd(of: range)
         var trailing = 0.0
-        for part in parts where part.range.upperBound > content {
-            for glyph in part.glyphs where glyph.stringIndex >= content { trailing += glyph.advance }
+        for part in parts where part.run.range.upperBound > content && !part.isToken {
+            for glyph in part.run.glyphs where glyph.stringIndex >= content { trailing += glyph.advance }
         }
         // Spaces at the end of a line that runs right to left are left of where the line is drawn from.
         var x = baseLevel % 2 == 1 ? -trailing : 0
         let placed = order.map { index in
-            defer { x += parts[index].width }
-            return PlacedRun(run: parts[index], x: x)
+            defer { x += parts[index].run.width }
+            return PlacedRun(run: parts[index].run, x: x, isToken: parts[index].isToken)
         }
         return Line(range: range, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing,
                     characters: range.filter { startsCharacter[$0] }, units: Array(text.units[range]))
     }
+
+    // MARK: Shortening and stretching
+
+    /// Where a line too long for its width leaves text out.
+    public enum Truncation: Hashable, Sendable {
+        case start, middle, end
+    }
+
+    /// A line with some of its text left out to fit `width`, and a token such as an ellipsis in its
+    /// place: the line as it is if it fits, or `nil` if the token doesn't. Spaces beside the token are
+    /// left out too.
+    ///
+    /// - Parameter token: A line of the token, which may be of another typesetter; `nil` for none.
+    public func truncatedLine(_ range: Range<Int>, width: Double, at truncation: Truncation = .end, token: Line? = nil,
+                              offset: Double = 0) -> Line? {
+        let line = line(range, offset: offset)
+        guard line.width > width + Self.slack else { return line }
+        if line.width <= width + line.trailingWhitespaceWidth + Self.slack {
+            return self.line(range.lowerBound ..< contentEnd(of: range), offset: offset)
+        }
+        // Spaces at its end take no room.
+        let room = width + line.trailingWhitespaceWidth - (token?.width ?? 0) + Self.slack
+        guard room >= 0 else { return nil }
+
+        let ends = range.filter { startsCharacter[$0] } + [range.upperBound]
+        let total = self.width(of: range, offset: offset)
+        /// Where the text from the line's start that fits in `room` ends.
+        func head(_ room: Double) -> Int {
+            ends[max(0, ends.partitioningIndex { self.width(of: range.lowerBound ..< $0, offset: offset) > room } - 1)]
+        }
+        /// Where the text up to the line's end that fits in `room` starts.
+        func tail(_ room: Double) -> Int {
+            ends[min(ends.count - 1, ends.partitioningIndex {
+                total - self.width(of: range.lowerBound ..< $0, offset: offset) <= room
+            })]
+        }
+        var left: Range<Int> = switch truncation {
+        case .start: range.lowerBound ..< tail(room)
+        case .end: head(room) ..< range.upperBound
+        case .middle: { let start = head(room / 2); return start ..< max(start, tail(room / 2 + line.trailingWhitespaceWidth)) }()
+        }
+        // The token runs the way of the text it takes the place of, where that was cut.
+        let cut = truncation == .start ? left.upperBound - 1 : left.lowerBound
+        let level = range.contains(cut) ? directions.levels(inLine: range)[cut] : directions.paragraphLevel(at: range.lowerBound)
+        var start = truncation == .start ? left.lowerBound : contentEnd(of: range.lowerBound ..< left.lowerBound)
+        // No part of a ligature stays.
+        while start > range.lowerBound, !canSplit[start] { start -= 1 }
+        var end = left.upperBound
+        while truncation != .end, end < range.upperBound, isSpace(end) { end += 1 }
+        while end < range.upperBound, !canSplit[end] { end += 1 }
+        left = start ..< end
+
+        let tokens = (token?.runs ?? []).map { placed in
+            let run = placed.run
+            let glyphs = run.glyphs.map { glyph in
+                let index = left.lowerBound + glyph.stringIndex - (token?.range.lowerBound ?? 0)
+                return Glyph(id: glyph.id, stringIndex: max(left.lowerBound, min(index, left.upperBound - 1)),
+                             advance: glyph.advance, offset: glyph.offset, isUnsafeToBreak: false)
+            }
+            return LinePart(run: GlyphRun(range: left, style: run.style, font: run.font, script: run.script, level: level,
+                                          glyphs: glyphs), isToken: true)
+        }
+        var all = parts(of: range.lowerBound ..< left.lowerBound, offset: offset).map { LinePart(run: $0) }
+        // The token's runs are in order already.
+        all += level % 2 == 1 ? tokens.reversed() : tokens
+        all += parts(of: left.upperBound ..< range.upperBound, offset: offset).map { LinePart(run: $0) }
+        return self.line(range, of: all)
+    }
+
+    /// A line made wider or narrower to fit `width`, at its spaces first and then also between letters.
+    /// Letters that join, such as Arabic's, aren't moved apart. The spaces at its end take no room.
+    ///
+    /// - Parameter factor: How much of the difference to make up, from `0` for none to `1` for all.
+    public func justifiedLine(_ range: Range<Int>, width: Double, factor: Double = 1, offset: Double = 0) -> Line {
+        let factor = min(max(factor, 0), 1)
+        guard factor > 0 else { return line(range, offset: offset) }
+        var parts = parts(of: range, offset: offset)
+        let content = contentEnd(of: range)
+        for number in parts.indices where parts[number].range.upperBound > content {
+            for position in parts[number].glyphs.indices where parts[number].glyphs[position].stringIndex >= content {
+                parts[number].glyphs[position].advance = 0
+            }
+        }
+        let natural = parts.reduce(0) { $0 + $1.width }
+        let extra = (width - natural) * factor
+
+        // Text before a tab stays where its stops put it.
+        let start = tabs.last { range.lowerBound <= $0 && $0 < content }.map { $0 + 1 } ?? range.lowerBound
+        var spaces: [(part: Int, glyph: Int, limit: Double)] = [], letters: [(part: Int, glyph: Int)] = []
+        for number in parts.indices where parts[number].style.box == nil {
+            let run = parts[number], glyphs = run.glyphs
+            for position in glyphs.indices {
+                let index = glyphs[position].stringIndex
+                guard index >= start, index < content else { continue }
+                if isSpace(index) {
+                    spaces.append((number, position, extra > 0 ? run.font.size / 2 : glyphs[position].advance / 2))
+                } else if position + 1 < glyphs.count, !Self.joiningScripts.contains(run.script) {
+                    // Between this and the glyph right of it, if that is another character's.
+                    let next = glyphs[position + 1].stringIndex
+                    let later = max(index, next)
+                    if next != index, next < content, !isSpace(next), (min(index, next) + 1 ... later).contains(where: { startsCharacter[$0] }) {
+                        letters.append((number, position))
+                    }
+                }
+            }
+        }
+        // Spaces alone, as far as they go; then what is left, with half as much for a space as between letters.
+        let limit = spaces.reduce(0) { $0 + $1.limit }
+        let atSpaces = letters.isEmpty ? abs(extra) : min(abs(extra), limit)
+        let left = abs(extra) - atSpaces
+        let share = left / max(1, Double(letters.count) + Double(spaces.count) / 2)
+        let sign: Double = extra < 0 ? -1 : 1
+        for space in spaces {
+            let part = limit > 0 ? atSpaces * space.limit / limit : atSpaces / Double(spaces.count)
+            parts[space.part].glyphs[space.glyph].advance += sign * (part + share / 2)
+        }
+        for letter in letters { parts[letter.part].glyphs[letter.glyph].advance += sign * share }
+        return line(range, of: parts.map { LinePart(run: $0) })
+    }
+
+    /// The scripts whose letters join those beside them.
+    private static let joiningScripts: Set<String> = [
+        "Adlm", "Arab", "Aran", "Mand", "Mong", "Nkoo", "Ougr", "Phag", "Phlp", "Rohg", "Sogd", "Syrc",
+        // Joined by a line above the letters.
+        "Beng", "Deva", "Guru",
+    ]
 
     private func part(_ range: Range<Int>, of run: GlyphRun, _ item: TextShaper.Item, level: UInt8) -> GlyphRun {
         if level == run.level, range == run.range { return run }

@@ -2,7 +2,7 @@
 
 Text layout in Swift: attributed text in, positioned glyphs out. [HarfBuzz](https://harfbuzz.github.io) shapes the text, [FreeType](https://freetype.org) reads the fonts and [FontConfig](https://www.freedesktop.org/wiki/Software/fontconfig/) finds them. It depends on no other text system, and its results are tested against Apple's Core Text.
 
-So far it shapes text and breaks it into lines, with right-to-left text in order and places for carets. Paragraphs, with alignment, tabs and line spacing, come next.
+So far it shapes text and breaks it into lines, with right-to-left text in order, tab stops and places for carets. Paragraphs, with alignment and line spacing, come next.
 
 ## Requirements
 
@@ -53,12 +53,30 @@ For lines of different widths, `lineBreak(from:width:)` gives each line's end an
 
 Thai, Lao, Khmer and Burmese write no spaces between words, and finding those takes a dictionary, which this doesn't have. Give `Typesetter(_:words:)` a function that finds them, such as one that calls ICU.
 
+A line can also be cut or stretched to a width:
+
+```swift
+let token = Typesetter(StyledText("…", style: style), shaper: shaper).line(0 ..< 1)
+typesetter.truncatedLine(0 ..< 20, width: 100, at: .middle, token: token)
+typesetter.justifiedLine(0 ..< 20, width: 320)
+```
+
 ### Styles and fonts
 
 A `TextStyle` can also give a language and OpenType features:
 
 ```swift
 text.setStyle(TextStyle(font: style.font, language: "tr", features: [FontFeature("liga", 0)]), in: 0 ..< 5)
+```
+
+It also gives what a line does with the text:
+
+```swift
+var style = style
+style.kerning = 2                                         // points after each character; 0 turns kerning off
+style.tabs = TabStops([TabStop(at: 100), TabStop(at: 300, alignment: .end)], interval: 50)
+style.box = Box(width: 40, ascent: 30, descent: 10)       // room in place of each character, as for a picture
+style.tag = 1                                             // your own number; each run is in one tag's text
 ```
 
 Missing characters go to the installed font FontConfig finds closest. `TextShaper(fallback:)` takes another choice, such as a `FallbackList` of faces.
@@ -71,10 +89,11 @@ Missing characters go to the installed font FontConfig finds closest. `TextShape
 4. Shapes each part with HarfBuzz, which sees the text around it, so that Arabic letters join across a change of style.
 5. Breaks lines where [Annex 14](https://www.unicode.org/reports/tr14/) allows, and puts each line's parts in order.
 
-Tabs and line ends take a place in the text but no width, as in Core Text before layout.
+Line ends take a place in the text but no width. A tab has its width only in a line, where it goes to the next tab stop.
 
 ### Not yet
 
+- Justifying a line narrower than it is, or so wide that its spaces grow by more than half the font's size, doesn't share the difference between spaces and letters just as Core Text does.
 - Emoji and text presentation selectors don't affect which font is chosen.
 
 ## Testing
@@ -83,7 +102,7 @@ Tabs and line ends take a place in the text but no width, as in Core Text before
 swift test --disable-xctest
 ```
 
-Each text in `ShapingCases.swift` is shaped here and by Core Text with the same font file. Glyphs, fonts, string indexes and order must be equal, and positions within 0.01 points at 100 points. Those in `LineCases.swift` are also broken into lines at 21 widths, and their breaks, lines, carets and clicks compared. The few things Core Text does that this doesn't follow are named there, with why. Elsewhere than on a Mac, Core Text's answers come from `Resources/CoreTextAnswers.json`. After changing the cases, save them again on a Mac:
+Each text in `ShapingCases.swift` is shaped here and by Core Text with the same font file. Glyphs, fonts, string indexes and order must be equal, and positions within 0.01 points at 100 points. Those in `LineCases.swift` are also broken into lines at 21 widths, and their breaks, lines, carets and clicks compared, and those in `SettingCases.swift` are set with kerning, tab stops and boxes, cut and justified. The few things Core Text does that this doesn't follow are named there, with why. Elsewhere than on a Mac, Core Text's answers come from `Resources/CoreTextAnswers.json`. After changing the cases, save them again on a Mac:
 
 ```sh
 SWIFT_TEXT_SAVE_ANSWERS=$PWD/Tests/SwiftTextTests/Resources/CoreTextAnswers.json swift test --disable-xctest --filter savesAnswers

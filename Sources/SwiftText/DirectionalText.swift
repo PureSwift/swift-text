@@ -19,7 +19,8 @@ struct DirectionalText: Sendable {
     /// Where each paragraph starts, and its own level.
     let paragraphs: [(start: Int, level: UInt8)]
 
-    init(_ units: [UInt16], direction: WritingDirection) {
+    /// - Parameter level: A level for all of the text, in place of those its characters have.
+    init(_ units: [UInt16], direction: WritingDirection, level forced: UInt8? = nil) {
         let string = String(decoding: units, as: UTF16.self)
         let scalars = Array(string.unicodeScalars)
         let scalarClasses = scalars.map(BidiClass.init)
@@ -38,13 +39,13 @@ struct DirectionalText: Sendable {
                 end += scalars[end] == "\r" && end + 1 < scalars.count && scalars[end + 1] == "\n" ? 2 : 1
             }
             let range = start ..< end
-            let level: UInt8 = switch direction {
+            let level: UInt8 = if let forced { forced } else { switch direction {
             case .natural: BidiAlgorithm.baseLevel(of: scalarClasses[range]) ?? 0
             case .leftToRight: 0
             case .rightToLeft: 1
-            }
+            } }
             paragraphs.append((levels.count, level))
-            let resolved = BidiAlgorithm.levels(of: Array(scalarClasses[range]), brackets: Array(brackets[range]), baseLevel: level)
+            let resolved = forced.map { [UInt8](repeating: $0, count: range.count) } ?? BidiAlgorithm.levels(of: Array(scalarClasses[range]), brackets: Array(brackets[range]), baseLevel: level)
             for index in range {
                 for _ in 0 ..< UTF16.width(scalars[index]) {
                     classes.append(scalarClasses[index])

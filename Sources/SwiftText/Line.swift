@@ -33,13 +33,13 @@ public struct Line: Sendable {
     }
 
     /// How far its fonts rise above the baseline.
-    public var ascent: Double { runs.map(\.run.font.ascent).max() ?? 0 }
+    public var ascent: Double { runs.map(\.run.ascent).max() ?? 0 }
 
     /// How far its fonts fall below the baseline; positive.
-    public var descent: Double { runs.map(\.run.font.descent).max() ?? 0 }
+    public var descent: Double { runs.map(\.run.descent).max() ?? 0 }
 
     /// The largest gap its fonts ask for between lines.
-    public var leading: Double { runs.map(\.run.font.leading).max() ?? 0 }
+    public var leading: Double { runs.map(\.run.leading).max() ?? 0 }
 
     // MARK: Carets
 
@@ -74,13 +74,35 @@ public struct Line: Sendable {
         let cells = cells
         // The line's own ends, as if text in its direction came after it.
         let left = isRightToLeft ? -trailingWhitespaceWidth : 0
-        let end = isRightToLeft ? left : left + width
+        let end = isRightToLeft ? left : left + width - kerningAtEnd
         guard !cells.isEmpty else { return [Caret(index: range.lowerBound, primary: 0, secondary: 0)] }
         return (0 ... cells.count).map { position in
             let after = position < cells.count ? cells[position].leading : end
             let before = position > 0 ? cells[position - 1].trailing : after
             let index = position < cells.count ? cells[position].range.lowerBound : range.upperBound
             return Caret(index: index, primary: isRightToLeft ? after : before, secondary: isRightToLeft ? before : after)
+        }
+    }
+
+    /// A side of a user-perceived character, where a caret may go.
+    public struct CaretEdge: Hashable, Sendable {
+
+        public let x: Double
+
+        /// The UTF-16 index in the text of the character's first unit at the side it starts on, and of
+        /// its last at the other.
+        public let index: Int
+        public let isLeading: Bool
+    }
+
+    /// Both sides of each user-perceived character, from the line's left end to its right.
+    public var caretEdges: [CaretEdge] {
+        cellsByRun.flatMap { cells -> [CaretEdge] in
+            (cells.first?.isRightToLeft == true ? cells.reversed() : cells).flatMap { cell in
+                let leading = CaretEdge(x: cell.leading, index: cell.range.lowerBound, isLeading: true)
+                let trailing = CaretEdge(x: cell.trailing, index: cell.range.upperBound - 1, isLeading: false)
+                return cell.isRightToLeft ? [trailing, leading] : [leading, trailing]
+            }
         }
     }
 
@@ -112,15 +134,35 @@ public struct Line: Sendable {
 
     /// The place of each user-perceived character, in the order of the text.
     private var cells: [Cell] {
-        var cells: [Cell] = []
-        for placed in runs.sorted(by: { $0.run.range.lowerBound < $1.run.range.lowerBound }) {
-            cells += self.cells(of: placed)
+        zip(runs, cellsByRun).sorted { $0.0.run.range.lowerBound < $1.0.run.range.lowerBound }.flatMap(\.1)
+    }
+
+    /// Each run's cells, in the order of the text.
+    private var cellsByRun: [[Cell]] {
+        var all = runs.map(cells)
+        // Where the room added after a run's last character ends, a caret is in its middle, as it is
+        // between characters of a run.
+        for (number, placed) in runs.enumerated() where number + 1 < runs.count && !all[number].isEmpty {
+            let kerning = kerning(atEndOf: placed.run)
+            guard kerning != 0 else { continue }
+            all[number][placed.run.isRightToLeft ? 0 : all[number].count - 1].right -= kerning / 2
+            if !all[number + 1].isEmpty {
+                let next = runs[number + 1].run.isRightToLeft ? all[number + 1].count - 1 : 0
+                all[number + 1][next].left -= kerning / 2
+            }
         }
-        return cells
+        if let last = runs.indices.last, !all[last].isEmpty {
+            all[last][runs[last].run.isRightToLeft ? 0 : all[last].count - 1].right -= kerningAtEnd
+        }
+        return all
     }
 
     private func cells(of placed: PlacedRun) -> [Cell] {
         let run = placed.run
+        if placed.isToken {
+            // All of what was left out is in one place.
+            return run.range.isEmpty ? [] : [Cell(range: run.range, left: placed.x, right: placed.x + run.width, isRightToLeft: run.isRightToLeft)]
+        }
         var starts = characters.filter { run.range.contains($0) }
         if starts.first != run.range.lowerBound { starts.insert(run.range.lowerBound, at: 0) }
 
@@ -137,7 +179,7 @@ public struct Line: Sendable {
         var glyphCounts = [Int](repeating: 0, count: starts.count)
         var lefts = [Double?](repeating: nil, count: starts.count), rights = lefts
         // Half of what kerning took from each character's last glyph, where the next overlaps it.
-        var kerning = [Double](repeating: 0, count: starts.count)
+        var kernings = [Double](repeating: 0, count: starts.count)
         var x = placed.x
         for glyph in run.glyphs {
             let owner = character(at: glyph.stringIndex)
@@ -146,8 +188,15 @@ public struct Line: Sendable {
             rights[owner] = max(rights[owner] ?? x, x)
             glyphCounts[owner] += 1
             // A letter with marks has its caret at its own edge, as Core Text's do.
-            kerning[owner] = glyphCounts[owner] > 1 || isControl(glyph.stringIndex)
+            kernings[owner] = glyphCounts[owner] > 1 || isControl(glyph.stringIndex) || run.style.box != nil
                 ? 0 : (run.font.advance(of: glyph.id) - glyph.advance) / 2
+        }
+
+        /// What kerning took from a character at its right, which is a ligature's if it ends one.
+        func kerning(of position: Int) -> Double {
+            var owner = position
+            while !run.isRightToLeft, owner > 0, lefts[owner] == nil { owner -= 1 }
+            return kernings[owner]
         }
 
         func range(_ position: Int) -> Range<Int> {
@@ -174,11 +223,33 @@ public struct Line: Sendable {
         // A caret between kerned characters is in the middle of where they overlap.
         for position in cells.indices.dropLast() {
             let (left, right) = run.isRightToLeft ? (position + 1, position) : (position, position + 1)
-            guard kerning[left] != 0, abs(cells[left].right - cells[right].left) < 1e-6 else { continue }
-            cells[left].right += kerning[left]
-            cells[right].left += kerning[left]
+            // Not between the characters of a ligature, whose kerning is after the last of them.
+            let inside = lefts[position + 1] == nil && !isIgnorable(cells[position + 1].range)
+            let kerning = inside ? 0 : kerning(of: left)
+            guard kerning != 0, abs(cells[left].right - cells[right].left) < 1e-6 else { continue }
+            cells[left].right += kerning
+            cells[right].left += kerning
         }
         return cells
+    }
+
+    /// The room added after the line's last character at its right end, where a caret doesn't go.
+    private var kerningAtEnd: Double {
+        runs.last.map { kerning(atEndOf: $0.run) } ?? 0
+    }
+
+    private func kerning(atEndOf run: GlyphRun) -> Double {
+        guard let kerning = run.style.kerning, run.style.box == nil, let glyph = run.glyphs.last, !isControl(glyph.stringIndex) else {
+            return 0
+        }
+        // As between characters, not after a letter with marks.
+        if run.glyphs.count > 1 {
+            let other = run.glyphs[run.glyphs.count - 2].stringIndex
+            let first = min(glyph.stringIndex, other), last = max(glyph.stringIndex, other)
+            let next = characters.partitioningIndex { $0 > first }
+            if next == characters.count || characters[next] > last { return 0 }
+        }
+        return kerning
     }
 
     private func isControl(_ index: Int) -> Bool {
@@ -198,4 +269,7 @@ public struct PlacedRun: Hashable, Sendable {
 
     /// The run's left end, in points from where the line is drawn.
     public let x: Double
+
+    /// Whether it is of the token of a truncated line, for the text of its range, which is left out.
+    public let isToken: Bool
 }

@@ -418,35 +418,35 @@ public final class Typesetter: Sendable {
 
         // Text before a tab stays where its stops put it.
         let start = tabs.last { range.lowerBound <= $0 && $0 < content }.map { $0 + 1 } ?? range.lowerBound
-        var spaces: [(part: Int, glyph: Int, limit: Double)] = [], letters: [(part: Int, glyph: Int)] = []
+        var spaces: [(part: Int, glyph: Int, size: Double)] = [], letters: [(part: Int, glyph: Int, size: Double)] = []
         for number in parts.indices where parts[number].style.box == nil {
             let run = parts[number], glyphs = run.glyphs
             for position in glyphs.indices {
                 let index = glyphs[position].stringIndex
                 guard index >= start, index < content else { continue }
                 if isSpace(index) {
-                    spaces.append((number, position, extra > 0 ? run.font.size / 2 : glyphs[position].advance / 2))
+                    spaces.append((number, position, run.font.size))
                 } else if position + 1 < glyphs.count, !Self.joiningScripts.contains(run.script) {
                     // Between this and the glyph right of it, if that is another character's.
                     let next = glyphs[position + 1].stringIndex
                     let later = max(index, next)
                     if next != index, next < content, !isSpace(next), (min(index, next) + 1 ... later).contains(where: { startsCharacter[$0] }) {
-                        letters.append((number, position))
+                        letters.append((number, position, run.font.size))
                     }
                 }
             }
         }
-        // Spaces alone, as far as they go; then what is left, with half as much for a space as between letters.
-        let limit = spaces.reduce(0) { $0 + $1.limit }
-        let atSpaces = letters.isEmpty ? abs(extra) : min(abs(extra), limit)
-        let left = abs(extra) - atSpaces
-        let share = left / max(1, Double(letters.count) + Double(spaces.count) / 2)
+        // Spaces alone, as far as they go; then letters too, a space half as much as between letters; and
+        // when letters are as far as they go, spaces alone again. All are parts of their fonts' sizes.
+        let most = extra < 0 ? (space: 2.75 / 64, letter: 5.5 / 64) : (space: 0.5, letter: 18.5 / 64)
+        let spaceSizes = spaces.reduce(0) { $0 + $1.size }, letterSizes = letters.reduce(0) { $0 + $1.size }
+        let left = letterSizes > 0 ? max(0, abs(extra) - spaceSizes * most.space) : 0
+        let share = left > 0 ? left / (letterSizes + spaceSizes / 2) : 0
+        let letterShare = spaceSizes > 0 ? min(share, most.letter) : share
+        let spaceShare = spaceSizes > 0 ? (abs(extra) - letterSizes * letterShare) / spaceSizes : 0
         let sign: Double = extra < 0 ? -1 : 1
-        for space in spaces {
-            let part = limit > 0 ? atSpaces * space.limit / limit : atSpaces / Double(spaces.count)
-            parts[space.part].glyphs[space.glyph].advance += sign * (part + share / 2)
-        }
-        for letter in letters { parts[letter.part].glyphs[letter.glyph].advance += sign * share }
+        for space in spaces { parts[space.part].glyphs[space.glyph].advance += sign * space.size * spaceShare }
+        for letter in letters { parts[letter.part].glyphs[letter.glyph].advance += sign * letter.size * letterShare }
         return line(range, of: parts.map { LinePart(run: $0) })
     }
 

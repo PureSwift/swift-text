@@ -66741,6 +66741,72 @@
                 "font" : "Inter-Regular-Shaping",
                 "id" : 31,
                 "stringIndex" : 1,
+                "x" : 27.571614583333332,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 2,
+                "x" : 60.22135416666666,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 3,
+                "x" : 88.76953124999999,
+                "y" : 0
+              }
+            ],
+            "width" : 149.99980000000002
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 1,
+                "x" : 44.23828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 2,
+                "x" : 93.5546875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 3,
+                "x" : 138.76953125,
+                "y" : 0
+              }
+            ],
+            "width" : 200
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 1,
                 "x" : 110.90494791666667,
                 "y" : 0
               },
@@ -66760,6 +66826,39 @@
               }
             ],
             "width" : 400.00000000000006
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 1,
+                "x" : 277.57161458333337,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 2,
+                "x" : 560.2213541666667,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 3,
+                "x" : 838.7695312500001,
+                "y" : 0
+              }
+            ],
+            "width" : 900.0000000000001
           }
         ],
         "line" : {
@@ -66806,11 +66905,391 @@
         "justified" : [
           {
             "factor" : 1,
+            "width" : 150
+          },
+          {
+            "factor" : 1,
+            "width" : 200
+          },
+          {
+            "factor" : 1,
             "width" : 400
+          },
+          {
+            "factor" : 1,
+            "width" : 900
           }
         ],
         "offset" : 0,
         "text" : "abcd",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 96.875,
+        "breaks" : [
+          [
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            2,
+            4,
+            6
+          ],
+          [
+            2,
+            4,
+            6
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            6
+          ],
+          [
+            6
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 0
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 56.15234375
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 56.15234375
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 84.27734375
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 84.27734375
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 145.5078125
+          },
+          {
+            "index" : 3,
+            "isLeading" : true,
+            "x" : 145.5078125
+          },
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 173.6328125
+          },
+          {
+            "index" : 4,
+            "isLeading" : true,
+            "x" : 173.6328125
+          },
+          {
+            "index" : 4,
+            "isLeading" : false,
+            "x" : 230.76171875
+          },
+          {
+            "index" : 5,
+            "isLeading" : true,
+            "x" : 230.76171875
+          },
+          {
+            "index" : 5,
+            "isLeading" : false,
+            "x" : 291.9921875
+          }
+        ],
+        "descent" : 24.12109375,
+        "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 1,
+                "x" : 56.15234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 2,
+                "x" : 42.578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 103.80859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 4,
+                "x" : 90.234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 5,
+                "x" : 138.76953125,
+                "y" : 0
+              }
+            ],
+            "width" : 200
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 1,
+                "x" : 56.15234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 2,
+                "x" : 67.578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 128.80859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 4,
+                "x" : 140.234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 5,
+                "x" : 188.76953125,
+                "y" : 0
+              }
+            ],
+            "width" : 250
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 1,
+                "x" : 56.15234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 2,
+                "x" : 76.630859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 137.861328125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 4,
+                "x" : 158.33984375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 5,
+                "x" : 208.76953125,
+                "y" : 0
+              }
+            ],
+            "width" : 270
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 29,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 1,
+                "x" : 56.15234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 2,
+                "x" : 223.828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 285.05859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 4,
+                "x" : 452.734375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 33,
+                "stringIndex" : 5,
+                "x" : 538.76953125,
+                "y" : 0
+              }
+            ],
+            "width" : 600
+          }
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 29,
+              "stringIndex" : 0,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 330,
+              "stringIndex" : 1,
+              "x" : 56.15234375,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 31,
+              "stringIndex" : 2,
+              "x" : 84.27734375,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 330,
+              "stringIndex" : 3,
+              "x" : 145.5078125,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 32,
+              "stringIndex" : 4,
+              "x" : 173.6328125,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 33,
+              "stringIndex" : 5,
+              "x" : 230.76171875,
+              "y" : 0
+            }
+          ],
+          "width" : 291.9921875
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "Inter-Regular-Shaping",
+        "justified" : [
+          {
+            "factor" : 1,
+            "width" : 200
+          },
+          {
+            "factor" : 1,
+            "width" : 250
+          },
+          {
+            "factor" : 1,
+            "width" : 270
+          },
+          {
+            "factor" : 1,
+            "width" : 600
+          }
+        ],
+        "offset" : 0,
+        "text" : "a b cd",
         "truncated" : [
 
         ]
@@ -67033,6 +67512,336 @@
         ],
         "descent" : 24.12109375,
         "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 55.95703125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 106.494140625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 164.794921875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 140.33203125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 192.96875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 243.505859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 259.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 307.666015625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 362.548828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 338.0859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 390.72265625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 418.115234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 467.67578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 540.91796875,
+                "y" : 0
+              }
+            ],
+            "width" : 600
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 57.04900568181818,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 108.67808948863636,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 166.97887073863637,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 187.05610795454547,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 240.78480113636365,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 292.4138849431818,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 309.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 358.7579900568182,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 413.6408025568182,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 433.71803977272725,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 487.44673295454544,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 515.9312855113636,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 566.5838068181818,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 640.91796875,
+                "y" : 0
+              }
+            ],
+            "width" : 699.9999999999997
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 59.77627840909091,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 114.13263494318181,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 172.4334161931818,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 193.87428977272725,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 250.33025568181816,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 304.68661221590907,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 324.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 376.4852627840909,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 431.3680752840909,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 452.8089488636363,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 509.26491477272725,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 540.4767400568181,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 593.856534090909,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 670.9179687499999,
+                "y" : 0
+              }
+            ],
+            "width" : 729.9999999999998
+          },
           {
             "glyphs" : [
               {
@@ -67362,6 +68171,226 @@
               }
             ],
             "width" : 1000.0000000000002
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 92.63139204545455,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 179.8428622159091,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 238.1436434659091,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 330.3089488636364,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 419.62002840909093,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 506.8314985795455,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 559.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 644.3403764204545,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 699.2231889204545,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 791.3884943181818,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 880.6995738636363,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 944.7665127840908,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 1031.0014204545453,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 1140.9179687499998,
+                "y" : 0
+              }
+            ],
+            "width" : 1199.9999999999995
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 93.45703125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 181.494140625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 239.794921875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 527.83203125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 617.96875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 706.005859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 759.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 845.166015625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 900.048828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 1188.0859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 1278.22265625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 1343.115234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 1430.17578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 1540.91796875,
+                "y" : 0
+              }
+            ],
+            "width" : 1600
           }
         ],
         "line" : {
@@ -67485,6 +68514,18 @@
         "justified" : [
           {
             "factor" : 1,
+            "width" : 600
+          },
+          {
+            "factor" : 1,
+            "width" : 700
+          },
+          {
+            "factor" : 1,
+            "width" : 730
+          },
+          {
+            "factor" : 1,
             "width" : 810
           },
           {
@@ -67494,6 +68535,14 @@
           {
             "factor" : 1,
             "width" : 1000
+          },
+          {
+            "factor" : 1,
+            "width" : 1200
+          },
+          {
+            "factor" : 1,
+            "width" : 1600
           }
         ],
         "offset" : 0,

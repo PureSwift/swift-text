@@ -84,8 +84,9 @@ struct SettingCase: Codable, Hashable, Sendable {
         // Made wider, at spaces and then between letters too.
         SettingCase(text: "a b cd", justified: [300, 340, 400].map { Justified(width: $0) } + [Justified(width: 400, factor: 0.5)]),
         SettingCase(text: "a b cd ", justified: [Justified(width: 400)]),
-        SettingCase(text: "abcd", justified: [Justified(width: 400)]),
-        SettingCase(text: "The quick brown", justified: [810, 850, 1000].map { Justified(width: $0) }),
+        SettingCase(text: "abcd", justified: [150, 200, 400, 900].map { Justified(width: $0) }),
+        SettingCase(text: "a b cd", justified: [200, 250, 270, 600].map { Justified(width: $0) }),
+        SettingCase(text: "The quick brown", justified: [600, 700, 730, 810, 850, 1000, 1200, 1600].map { Justified(width: $0) }),
         SettingCase(text: "שלום עולם ab", justified: [700, 800].map { Justified(width: $0) }),
         SettingCase(text: "a\tb c", justified: [Justified(width: 400)]),
     ]

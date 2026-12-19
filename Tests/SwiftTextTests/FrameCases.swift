@@ -1,3 +1,4 @@
+#if Shaping
 @testable import SwiftText
 
 /// Texts set in frames both here and by Core Text.
@@ -311,3 +312,4 @@ struct SetFrame: Codable, Sendable {
     /// The size the text needs at the frame's width, if the frame is a rectangle.
     var size: FrameCase.Corner?
 }
+#endif

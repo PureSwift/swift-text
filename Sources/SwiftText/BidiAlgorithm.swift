@@ -1,3 +1,4 @@
+#if Shaping
 /// A character's bidirectional class. The order is the table's.
 enum BidiClass: UInt8, CaseIterable {
     case L, R, EN, ES, ET, AN, CS, B, S, WS, ON, BN, NSM, AL, LRO, RLO, LRE, RLE, PDF, LRI, RLI, FSI, PDI
@@ -430,3 +431,4 @@ enum BidiAlgorithm {
         }
     }
 }
+#endif

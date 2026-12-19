@@ -1,3 +1,4 @@
+#if Shaping
 #if canImport(CoreText)
 import CoreText
 import Foundation
@@ -122,4 +123,5 @@ extension CoreTextLine {
 extension Range<Int> {
     init(_ range: CFRange) { self = range.location ..< range.location + range.length }
 }
+#endif
 #endif

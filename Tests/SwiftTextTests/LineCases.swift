@@ -1,3 +1,4 @@
+#if Shaping
 @testable import SwiftText
 
 /// Texts laid out in lines both here and by Core Text.
@@ -114,3 +115,4 @@ struct BreakCase: Codable, Hashable, Sendable {
         "क्षत्रिय हिन्दी।अब", "سلام، عليكم؟", "a\u{301}b c\u{301}", "100°C 5€ €5", "x² y₂", "A/B-C D&E",
     ].map(BreakCase.init)
 }
+#endif

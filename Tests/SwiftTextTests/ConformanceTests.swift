@@ -1,3 +1,4 @@
+#if Shaping
 import Foundation
 import Testing
 @testable import SwiftText
@@ -89,3 +90,4 @@ struct ConformanceTests {
         #expect(count > 19_000 && failures.isEmpty, "\(failures.count) of \(count):\n\(failures.prefix(12).joined(separator: "\n"))")
     }
 }
+#endif

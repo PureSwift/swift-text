@@ -1,3 +1,4 @@
+#if Shaping
 /// A line of text, in points from where it is drawn: its left end on the baseline, after any spaces
 /// that end a line that runs right to left.
 public struct Line: Sendable {
@@ -273,3 +274,4 @@ public struct PlacedRun: Hashable, Sendable {
     /// Whether it is of the token of a truncated line, for the text of its range, which is left out.
     public let isToken: Bool
 }
+#endif

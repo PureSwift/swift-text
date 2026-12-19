@@ -1,3 +1,4 @@
+#if Shaping
 extension UnicodeTables {
 
     /// The value a scalar has in a table of ranges: the low 11 bits of the last range that starts at
@@ -103,3 +104,4 @@ enum ScriptItemizer {
         return runs
     }
 }
+#endif

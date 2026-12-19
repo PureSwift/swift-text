@@ -1,3 +1,4 @@
+#if Shaping
 /// A character's line breaking class, after rule LB1. The order is the table's.
 enum LineBreakClass: UInt8, CaseIterable {
     case BK, CR, LF, NL, SP, ZW, WJ, ZWJ, GL, CM, CL, CP, EX, SY, OP, QU, IS, NS, B2, CB, BA, HH, HY, BB, HL, AL, NU, PR, PO,
@@ -257,3 +258,4 @@ enum LineBreaker {
         }
     }
 }
+#endif

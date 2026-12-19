@@ -1,3 +1,4 @@
+#if Shaping
 import Foundation
 import Testing
 @testable import SwiftText
@@ -160,3 +161,4 @@ import Testing
         }
     }
 }
+#endif

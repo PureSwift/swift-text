@@ -1,3 +1,4 @@
+#if Shaping
 /// Sets a text's lines in frames: paragraph by paragraph, down a shape.
 public struct Framesetter: Sendable {
 
@@ -301,3 +302,4 @@ public struct Frame: Sendable {
 
     public let lines: [PlacedLine]
 }
+#endif

@@ -1,3 +1,4 @@
+#if Shaping
 import FreeTypeSwift
 
 /// A face at a size, in points. Measurements are in points with y up, and aren't rounded.
@@ -65,3 +66,4 @@ public enum PathElement: Hashable, Sendable {
     case curve(to: Point, control1: Point, control2: Point)
     case close
 }
+#endif

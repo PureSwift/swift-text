@@ -1,3 +1,4 @@
+#if Shaping
 import Testing
 @testable import SwiftText
 
@@ -79,3 +80,4 @@ import Testing
         #expect(text.runs.map(\.range) == [0 ..< 6] && text == StyledText("abcdef", style: plain))
     }
 }
+#endif

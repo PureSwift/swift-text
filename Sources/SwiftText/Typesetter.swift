@@ -1,4 +1,4 @@
-import Synchronization
+#if Shaping
 
 /// Breaks a text into lines, and puts each line's glyphs in order.
 ///
@@ -28,7 +28,7 @@ public final class Typesetter: Sendable {
             return breaks
         }
     }
-    private let knownBreaks = Mutex<[LineBreaker.Opportunity]?>(nil)
+    private let knownBreaks = Locked<[LineBreaker.Opportunity]?>(nil)
     private let words: WordFinder?
 
     /// Whether a user-perceived character starts at each unit; true at the end.
@@ -492,3 +492,4 @@ extension GlyphRun {
         return GlyphRun(range: range, style: style, font: font, script: script, level: level, glyphs: Array(glyphs[start ..< end]))
     }
 }
+#endif

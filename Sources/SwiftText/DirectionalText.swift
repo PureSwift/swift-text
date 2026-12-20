@@ -1,3 +1,4 @@
+#if Shaping
 /// The direction a paragraph is written in.
 public enum WritingDirection: Hashable, Sendable {
 
@@ -112,3 +113,4 @@ extension RandomAccessCollection {
         return low
     }
 }
+#endif

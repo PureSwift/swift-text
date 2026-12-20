@@ -1,3 +1,4 @@
+#if Shaping
 import Foundation
 @testable import SwiftText
 
@@ -30,3 +31,4 @@ enum Fixtures {
         shaper.items(in: text, directions: DirectionalText(text.units, direction: .natural))
     }
 }
+#endif

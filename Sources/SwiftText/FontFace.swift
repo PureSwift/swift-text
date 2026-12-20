@@ -1,3 +1,4 @@
+#if Shaping
 import Foundation
 import FreeTypeSwift
 import HarfBuzzSwift
@@ -124,3 +125,4 @@ extension Unicode.Scalar {
         !isControl && !isIgnorable
     }
 }
+#endif

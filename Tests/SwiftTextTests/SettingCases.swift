@@ -1,3 +1,4 @@
+#if Shaping
 /// Texts set with kerning, tab stops, boxes and so on, both here and by Core Text.
 struct SettingCase: Codable, Hashable, Sendable {
 
@@ -122,3 +123,4 @@ extension ShapedLine {
         return line
     }
 }
+#endif

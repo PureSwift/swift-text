@@ -1,7 +1,7 @@
+#if Shaping
 import FontConfig
 import CFontConfig
 import FreeTypeSwift
-import Synchronization
 
 /// Finds fonts for characters a text's own font lacks.
 public protocol FontFallback: Sendable {
@@ -58,7 +58,7 @@ public final class SystemFontFallback: FontFallback {
         var faces: [Location: FontFace?] = [:]
     }
 
-    private let state = Mutex(State())
+    private let state = Locked(State())
 
     public init() {}
 
@@ -149,3 +149,4 @@ public final class SystemFontFallback: FontFallback {
         return variations
     }
 }
+#endif

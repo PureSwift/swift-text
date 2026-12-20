@@ -1,3 +1,4 @@
+#if Shaping
 /// How a paragraph's lines are set in a frame, in points.
 ///
 /// Its direction and tab stops aren't here, as single lines have them too: they are the typesetter's and
@@ -124,3 +125,4 @@ extension ParagraphStyle {
         return LineBox(ascent: ascent, descent: descent, gap: gap, metrics: changed)
     }
 }
+#endif

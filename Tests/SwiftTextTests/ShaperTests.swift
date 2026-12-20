@@ -1,3 +1,4 @@
+#if Shaping
 import CFontConfig
 import Foundation
 import Testing
@@ -95,3 +96,4 @@ import Testing
         #expect(SystemFontFallback.variations(nil).isEmpty && SystemFontFallback.variations("").isEmpty)
     }
 }
+#endif

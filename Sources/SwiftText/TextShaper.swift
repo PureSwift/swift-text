@@ -1,5 +1,5 @@
+#if Shaping
 import HarfBuzzSwift
-import Synchronization
 
 /// The glyphs of part of a text in one font, script and direction.
 public struct GlyphRun: Hashable, Sendable {
@@ -75,14 +75,14 @@ public struct Glyph: Hashable, Sendable {
 public final class TextShaper: Sendable {
 
     private let fallback: any FontFallback
-    private let cache: Mutex<ShapingCache>
+    private let cache: Locked<ShapingCache>
 
     /// - Parameters:
     ///   - fallback: Finds fonts for characters a text's own font lacks.
     ///   - cacheLimit: About how many shaped parts of texts to keep.
     public init(fallback: any FontFallback = SystemFontFallback.shared, cacheLimit: Int = 4096) {
         self.fallback = fallback
-        cache = Mutex(ShapingCache(limit: cacheLimit))
+        cache = Locked(ShapingCache(limit: cacheLimit))
     }
 
     /// Shapes a text. The runs are in the order of the text, not of a line, and together cover it.
@@ -326,3 +326,4 @@ struct ShapingCache: Sendable {
         new[key] = item
     }
 }
+#endif

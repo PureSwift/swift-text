@@ -1,17 +1,26 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 
 import PackageDescription
 
 let package = Package(
     name: "swift-text",
     platforms: [
-        .macOS(.v15),
+        .macOS(.v13),
     ],
     products: [
         .library(
             name: "SwiftText",
             targets: ["SwiftText"]
         ),
+        .library(
+            name: "SwiftTextFont",
+            targets: ["SwiftTextFont"]
+        ),
+    ],
+    traits: [
+        // Text layout, with HarfBuzz, FreeType and FontConfig. Without it only SwiftTextFont is built.
+        .trait(name: "Shaping"),
+        .default(enabledTraits: ["Shaping"]),
     ],
     dependencies: [
         // Shaping by UTF-16 range, with cluster levels.
@@ -19,15 +28,28 @@ let package = Package(
         .package(url: "https://github.com/PureSwift/swift-freetype.git", from: "0.1.1"),
         // Reading the faces in a font file.
         .package(url: "https://github.com/PureSwift/FontConfig.git", from: "2.1.0"),
+        // Bounds-checked reads of the tables in a font file.
+        .package(url: "https://github.com/PureSwift/swift-binary-parsing.git", branch: "main"),
     ],
     targets: [
         .target(
             name: "SwiftText",
             dependencies: [
-                .product(name: "HarfBuzzSwift", package: "swift-harfbuzz"),
-                .product(name: "FreeTypeSwift", package: "swift-freetype"),
-                .product(name: "FontConfig", package: "FontConfig"),
+                .product(name: "HarfBuzzSwift", package: "swift-harfbuzz", condition: .when(traits: ["Shaping"])),
+                .product(name: "FreeTypeSwift", package: "swift-freetype", condition: .when(traits: ["Shaping"])),
+                .product(name: "FontConfig", package: "FontConfig", condition: .when(traits: ["Shaping"])),
             ]
+        ),
+        // Pure Swift: reads the tables, character map and outlines of a TrueType or OpenType file.
+        .target(
+            name: "SwiftTextFont",
+            dependencies: [
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+            ]
+        ),
+        .testTarget(
+            name: "SwiftTextFontTests",
+            dependencies: ["SwiftTextFont", .target(name: "SwiftText", condition: .when(traits: ["Shaping"]))]
         ),
         .testTarget(
             name: "SwiftTextTests",

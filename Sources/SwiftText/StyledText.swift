@@ -1,3 +1,4 @@
+#if Shaping
 /// Text with the fonts and settings it is shaped with, indexed by UTF-16 units as Core Text's is.
 public struct StyledText: Hashable, Sendable {
 
@@ -180,3 +181,4 @@ public struct FontFeature: Hashable, Sendable {
         self.value = value
     }
 }
+#endif

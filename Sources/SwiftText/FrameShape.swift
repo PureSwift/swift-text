@@ -1,3 +1,4 @@
+#if Shaping
 /// What a frame's lines fill: a path, less any others. Points are in points, with y up.
 public struct FrameShape: Hashable, Sendable {
 
@@ -235,3 +236,4 @@ private extension PathElement {
         }
     }
 }
+#endif

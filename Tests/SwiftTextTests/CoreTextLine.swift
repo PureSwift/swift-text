@@ -1,3 +1,4 @@
+#if Shaping
 #if canImport(CoreText)
 import CoreText
 import Foundation
@@ -190,4 +191,5 @@ enum CoreTextLine {
         return breaks
     }
 }
+#endif
 #endif

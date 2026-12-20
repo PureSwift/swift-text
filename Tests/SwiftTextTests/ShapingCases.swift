@@ -1,3 +1,4 @@
+#if Shaping
 /// Texts shaped both here and by Core Text, each as one line.
 struct ShapingCase: Codable, Hashable, Sendable {
     var font: String
@@ -60,3 +61,4 @@ struct ShapedLine: Codable, Sendable {
     var glyphs: [PlacedGlyph]
     var width: Double
 }
+#endif

@@ -1,3 +1,4 @@
+#if Shaping
 import Foundation
 import Testing
 @testable import SwiftText
@@ -215,3 +216,4 @@ extension FrameCase.Style {
         return style
     }
 }
+#endif

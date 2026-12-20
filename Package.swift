@@ -29,12 +29,12 @@ let package = Package(
     ],
     dependencies: [
         // Shaping by UTF-16 range, with cluster levels.
-        .package(url: "https://github.com/PureSwift/swift-harfbuzz.git", branch: "master"),
+        .package(url: "https://github.com/PureSwift/swift-harfbuzz.git", from: "0.1.2"),
         .package(url: "https://github.com/PureSwift/swift-freetype.git", from: "0.1.1"),
         // Reading the faces in a font file.
         .package(url: "https://github.com/PureSwift/FontConfig.git", from: "2.1.0"),
         // Bounds-checked reads of the tables in a font file.
-        .package(url: "https://github.com/PureSwift/swift-binary-parsing.git", branch: "main"),
+        .package(url: "https://github.com/PureSwift/swift-binary-parsing.git", from: "0.1.0"),
     ],
     targets: [
         .target(

@@ -6,6 +6,11 @@ let package = Package(
     name: "swift-text",
     platforms: [
         .macOS(.v13),
+        .iOS(.v16),
+        .macCatalyst(.v16),
+        .watchOS(.v9),
+        .tvOS(.v16),
+        .visionOS(.v1),
     ],
     products: [
         .library(

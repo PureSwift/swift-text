@@ -99,6 +99,23 @@ import CoreText
             }
         }
     }
+
+    /// Skia says nothing of its letters' heights, which are worked out for each of its styles.
+    @Test(arguments: files) func lettersAreAsHighAsInCoreText(path: String) throws {
+        let file = try #require(FontFile(path: path))
+        for index in 0 ..< file.faceCount {
+            let plain = try FontFace(file: file, path: path, index: index), name = try #require(plain.tables.postScriptName)
+            for name in [name] + (name == "Skia-Regular" ? ["Skia-Regular_Black", "Skia-Regular_Light-Condensed", "Skia-Regular_Extended"] : []) {
+                let font = CTFontCreateWithName(name as CFString, Double(plain.unitsPerEm), nil)
+                guard CTFontCopyPostScriptName(font) as String == name else { continue }
+                var places: [String: Double] = [:]
+                for (tag, value) in CTFontCopyVariation(font) as? [UInt32: Double] ?? [:] { places[FontFile.name(tag)] = value }
+                let metrics = places.isEmpty ? plain.tables.metrics : try FontFace(file: file, path: path, index: index, variations: places).tables.metrics
+                #expect(abs(metrics.capHeight - CTFontGetCapHeight(font)) < 0.01 && abs(metrics.xHeight - CTFontGetXHeight(font)) < 0.01,
+                        "\(name): \(metrics), \(CTFontGetCapHeight(font)) \(CTFontGetXHeight(font))")
+            }
+        }
+    }
 #endif
 }
 #endif

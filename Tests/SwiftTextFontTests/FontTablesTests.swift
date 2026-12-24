@@ -1,0 +1,136 @@
+import Foundation
+import SwiftTextFont
+import Testing
+#if canImport(CoreText)
+import CoreText
+#endif
+
+@Suite struct FontFileTests {
+
+    @Test func refusesWhatIsNotAFont() {
+        #expect(FontFile(FontData([])) == nil)
+        #expect(FontFile(FontData(Array("not a font at all".utf8))) == nil)
+        // A directory with a table past the file's end.
+        #expect(FontFile(FontData([0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] + Array("head".utf8) + [0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 1, 0])) == nil)
+    }
+
+    @Test func tagsAreFourCharacters() {
+        #expect(FontFile.tag("head") == 0x6865_6164)
+        #expect(FontFile.name(0x4F53_2F32) == "OS/2")
+    }
+
+    @Test func numbersEndWithTheTable() throws {
+        let table = TableBytes([0xFF, 0xFE, 0, 1, 0x80])
+        #expect(table.u8(4) == 0x80 && table.u8(5) == nil && table.u8(-1) == nil)
+        #expect(table.u16(0) == 0xFFFE && table.i16(0) == -2 && table.u16(4) == nil)
+        #expect(table.fixed(0) == -2 + 1.0 / 65536 && table.u32(2) == nil)
+        let part = try #require(table.slice(2 ..< 4))
+        #expect(part == TableBytes([0, 1]) && part.u16(0) == 1 && part.u8(2) == nil && part != TableBytes([0, 1, 0]))
+        #expect(table.slice(2 ..< 6) == nil && part.slice(0 ..< 3) == nil && table.slice(-1 ..< 1) == nil)
+    }
+
+    /// Memory that isn't copied reads as an array does, and is kept as long as what reads it.
+    @Test func memoryOfAnother() throws {
+        final class Owner: Sendable {
+            nonisolated(unsafe) let memory = UnsafeMutableRawBufferPointer.allocate(byteCount: 3, alignment: 1)
+            deinit { memory.deallocate() }
+        }
+        weak var kept: Owner?
+        func table() -> TableBytes {
+            let owner = Owner()
+            owner.memory.copyBytes(from: [1, 2, 3])
+            kept = owner
+            return TableBytes(FontData(unsafeMemory: UnsafeRawBufferPointer(owner.memory), owner: owner))
+        }
+        var own: TableBytes? = table()
+        #expect(own == TableBytes([1, 2, 3]) && own?.u16(1) == 0x203 && own?.u8(3) == nil && kept != nil)
+        own = nil
+        #expect(kept == nil)
+    }
+}
+
+/// A font of tables made here.
+@Suite struct MadeFontTests {
+
+    /// Appends big-endian numbers of 16 bits.
+    private func words(_ values: Int...) -> [UInt8] { values.flatMap { [UInt8(truncatingIfNeeded: $0 >> 8), UInt8(truncatingIfNeeded: $0)] } }
+
+    private func file(_ more: [String: [UInt8]] = [:]) throws -> FontFile {
+        var head = [UInt8](repeating: 0, count: 54)
+        (head[18], head[19]) = (0x03, 0xE8)
+        var tables = ["head": head, "maxp": words(1, 0, 7), "hhea": words(1, 0, 800, -200, 90)]
+        tables.merge(more) { $1 }
+        return try #require(FontFile.bytes(of: tables.map { (FontFile.tag($0), TableBytes($1)) }).flatMap { FontFile(FontData($0)) })
+    }
+
+    @Test func tablesComeBack() throws {
+        let file = try file(["post": words(3, 0, 1)]), post = FontFile.tag("post")
+        #expect(file.faceCount == 1 && file.tags(face: 0).map(FontFile.name) == ["head", "hhea", "maxp", "post"] && file.tags(face: 1).isEmpty)
+        #expect(file.table(post, face: 0) == TableBytes(words(3, 0, 1)) && file.table(post, face: 1) == nil)
+        #expect(FontFile.bytes(of: []) == nil)
+    }
+
+    @Test func heights() throws {
+        let tables = try #require(FontTables(file: file(), letterHeight: { $0 == "H" ? 700 : 500 }))
+        #expect(tables.unitsPerEm == 1000 && tables.glyphCount == 7)
+        #expect(tables.metrics.ascent == 800 && tables.metrics.descent == 200 && tables.metrics.lineGap == 90)
+        #expect(tables.metrics.capHeight == 700 && tables.metrics.xHeight == 500 && tables.typographicHeights == (800, 200))
+        #expect(tables.postScriptName == nil && tables.axes.isEmpty && !tables.isVaried && tables.italicAngle == 0 && tables.underline == nil)
+    }
+
+    /// Two sizes: letters are 100 units further apart at 10 points, and 3 closer at 20.
+    @Test func tracking() throws {
+        var trak = words(1, 0, 0, 12, 0, 0)
+        trak += words(1, 2, 0, 28, 0, 0, 256, 36)
+        trak += words(10, 0, 20, 0) + words(100, -3)
+        let tables = try #require(FontTables(file: file(["trak": trak])))
+        #expect([5, 10, 15, 20, 90].map(tables.tracking) == [100, 100, 48, -3, -3])
+    }
+
+    @Test func features() throws {
+        /// A name table's strings, from 256 on.
+        let names = ["Case", "Upper", "Lower"], start = 6 + names.count * 12
+        var name = words(0, names.count, start), end = 0
+        for (index, text) in names.enumerated() {
+            name += words(1, 0, 0, 256 + index, text.utf8.count, end)
+            end += text.utf8.count
+        }
+        name += names.flatMap(\.utf8)
+        // The second of three settings has no name, and the third is as the font is.
+        let feat = words(1, 0, 1, 0, 0, 0) + words(3, 3, 0, 24, 0xC002, 256) + words(0, 257, 1, 900, 2, 258)
+        let tables = try #require(FontTables(file: file(["name": name, "feat": feat]))), type = try #require(tables.typedFeatures.first)
+        #expect(tables.typedFeatures.count == 1 && type.identifier == 3 && type.name == "Case" && type.isExclusive)
+        #expect(type.settings.map(\.identifier) == [0, 2] && type.settings.map(\.name) == ["Upper", "Lower"] && type.defaultSetting == 1)
+    }
+}
+
+#if canImport(CoreText)
+/// The system's Core Text and these tables, asked about the same font files.
+@Suite struct SystemFontTablesTests {
+
+    static let files = ["/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Times.ttc",
+                        "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Georgia Bold Italic.ttf",
+                        "/System/Library/Fonts/Supplemental/Verdana.ttf"]
+        .filter(FileManager.default.fileExists)
+
+    @Test(arguments: files) func agreesWithCoreText(path: String) throws {
+        let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL) as? [CTFontDescriptor] ?? []
+        let file = try #require(FontFile(FontData([UInt8](Data(contentsOf: URL(fileURLWithPath: path))))))
+        #expect(file.faceCount == descriptors.count)
+        let faces = (0 ..< file.faceCount).compactMap { FontTables(file: file, face: $0) }
+        for descriptor in descriptors {
+            let font = CTFontCreateWithFontDescriptor(descriptor, 1000, nil), name = CTFontCopyPostScriptName(font) as String
+            let tables = try #require(faces.first { $0.postScriptName == name }, "\(name)")
+            #expect(tables.unitsPerEm == Int(CTFontGetUnitsPerEm(font)) && tables.glyphCount == CTFontGetGlyphCount(font), "\(name)")
+            #expect(tables.family == CTFontCopyFamilyName(font) as String && tables.fullName == CTFontCopyFullName(font) as String, "\(name)")
+            #expect(abs(tables.italicAngle - CTFontGetSlantAngle(font)) < 0.01, "\(name)")
+            #expect(Set(file.tags(face: tables.face)) == Set(availableTables(font)), "\(name)")
+        }
+    }
+
+    private func availableTables(_ font: CTFont) -> [UInt32] {
+        guard let tags = CTFontCopyAvailableTables(font, []) else { return [] }
+        return (0 ..< CFArrayGetCount(tags)).map { UInt32(UInt(bitPattern: CFArrayGetValueAtIndex(tags, $0))) }
+    }
+}
+#endif

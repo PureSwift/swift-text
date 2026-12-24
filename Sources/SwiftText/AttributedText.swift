@@ -1,0 +1,410 @@
+#if Shaping
+import SwiftTextFont
+
+/// A text with what each part of it is drawn like, shaped, from which lines and frames are made.
+///
+/// It is a ``Typesetter`` with what a font alone doesn't say: tracking, baselines moved up or down, vertical text,
+/// ruby and glyphs of the caller's choice. Its lines and runs are measured as Core Text's are. It can be used from
+/// several threads at once.
+public final class AttributedText: Sendable {
+
+    /// What a part of a text is drawn like.
+    public struct Attributes: Hashable, Sendable {
+
+        /// Which ligatures are used.
+        public enum Ligatures: Hashable, Sendable {
+            case none, standard, all
+        }
+
+        /// The way text runs apart from what is around it.
+        public struct Direction: Hashable, Sendable {
+
+            public var isRightToLeft: Bool
+
+            /// Whether its characters all run that way, whatever their own.
+            public var isOverride: Bool
+
+            public init(isRightToLeft: Bool, isOverride: Bool = false) {
+                self.isRightToLeft = isRightToLeft
+                self.isOverride = isOverride
+            }
+        }
+
+        /// The font asked for; characters it lacks are drawn in another.
+        public var font: Font
+
+        public var features: [FontFeature] = []
+
+        /// Points added after each character. `0` turns the font's own kerning off.
+        public var kerning: Double?
+
+        /// Points added after each character in place of ``kerning``, which leave the font's own on.
+        public var tracking: Double?
+
+        /// `nil` for those the font uses by itself.
+        public var ligatures: Ligatures?
+
+        /// The text's language, as a BCP 47 tag.
+        public var language: String?
+
+        /// The way it runs; `nil` for that of its letters and paragraph.
+        public var direction: Direction?
+
+        /// The glyph of the font drawn in place of all of it.
+        public var glyph: UInt32?
+
+        /// The room each character takes instead of being drawn.
+        public var box: Box?
+
+        /// How far above the line's baseline its own is.
+        public var baselineOffset = 0.0
+
+        /// Whether its characters are set as those of vertical text, upright in a line that is turned a quarter
+        /// clockwise when it is drawn.
+        public var isVertical = false
+
+        /// Small text beside all of it.
+        public var ruby: Ruby?
+
+        /// The style of its paragraph, where that has tabs go, and the way it runs. A text has the direction of its
+        /// first part.
+        public var paragraph = ParagraphStyle()
+        public var tabs = TabStops()
+        public var paragraphDirection = WritingDirection.natural
+
+        public init(font: Font) {
+            self.font = font
+        }
+
+        var metrics: LineMetrics {
+            if let box { return LineMetrics(ascent: box.ascent, descent: box.descent) }
+            return isVertical ? font.verticalMetrics : font.metrics
+        }
+
+        /// Whether it has ruby; what only takes room has none.
+        var hasRuby: Bool { ruby.map { !$0.texts.isEmpty } == true && box == nil && glyph == nil }
+    }
+
+    /// A part of a text, by where it ends, and what it is drawn like.
+    public struct Piece: Hashable, Sendable {
+
+        /// The UTF-16 index of the end; it starts where the one before ends.
+        public var end: Int
+        public var attributes: Attributes
+
+        public init(end: Int, attributes: Attributes) {
+            self.end = end
+            self.attributes = attributes
+        }
+    }
+
+    /// The room that a piece's ruby has, and how wide and long the piece is without it.
+    struct RubiedPiece: Sendable {
+        var room: RubyRoom
+        var width: Double
+        var characters: Int
+    }
+
+    /// The text's parts, but for empty ones. A run's ``TextRun/piece`` is an index of these.
+    public let pieces: [Piece]
+
+    /// The text's length in UTF-16 units.
+    public var count: Int { typesetter.text.units.count }
+
+    let typesetter: Typesetter
+    let rubies: [Int: RubiedPiece]
+
+    /// The way everything runs, if not each paragraph its own.
+    private let level: UInt8?
+    private let shaper: TextShaper
+    private let words: Typesetter.WordFinder?
+
+    /// Keeps what was shaped for all texts that have no shaper of their own.
+    private static let standardShaper = TextShaper()
+
+    /// - Parameters:
+    ///   - units: The text's UTF-16 units.
+    ///   - pieces: Its parts, in order, which must cover it.
+    ///   - level: If not `nil`, all of the text runs left to right (`0`) or right to left (`1`).
+    ///   - shaper: Finds fonts for what a part's own lacks. If `nil`, one that all such texts share.
+    ///   - words: Finds words in scripts that write no spaces between them.
+    public convenience init(utf16 units: [UInt16], pieces: [Piece], level: UInt8? = nil, shaper: TextShaper? = nil,
+                            words: Typesetter.WordFinder? = nil) {
+        self.init(units, pieces: pieces, level: level, shaper: shaper ?? Self.standardShaper, words: words, line: units.indices)
+    }
+
+    /// A text that is drawn alike everywhere.
+    public convenience init(_ string: String, attributes: Attributes, shaper: TextShaper? = nil) {
+        let units = Array(string.utf16)
+        self.init(utf16: units, pieces: [Piece(end: units.count, attributes: attributes)], shaper: shaper)
+    }
+
+    /// Shapes a text for one of its lines: ruby at its ends has other room there.
+    private init(_ units: [UInt16], pieces: [Piece], level: UInt8?, shaper: TextShaper, words: Typesetter.WordFinder?, line: Range<Int>) {
+        var rubies: [Int: RubiedPiece] = [:], runs: [StyleRun] = [], embeddings: [EmbeddedDirection] = []
+        var kept: [Piece] = [], start = 0
+        for piece in pieces where piece.end > start {
+            kept.append(piece)
+            start = piece.end
+        }
+        precondition(start == units.count, "The pieces must cover the text")
+
+        start = 0
+        for (number, piece) in kept.enumerated() {
+            let attributes = piece.attributes, range = start ..< piece.end
+            start = piece.end
+            if let direction = attributes.direction {
+                // Pieces that differ only in something else are one.
+                if number > 0, kept[number - 1].attributes.direction == direction, let last = embeddings.indices.last {
+                    embeddings[last].range = embeddings[last].range.lowerBound ..< range.upperBound
+                } else {
+                    embeddings.append(EmbeddedDirection(range: range, isRightToLeft: direction.isRightToLeft, isOverride: direction.isOverride))
+                }
+            }
+            var style = attributes.style
+            style.tag = number
+            if let glyph = attributes.glyph {
+                runs += Self.runs(of: glyph, range, attributes, style, units)
+                continue
+            }
+            var own = Self.tracked(StyleRun(range: range, style: style), attributes, shaper, units)
+            if let ruby = attributes.ruby, attributes.hasRuby {
+                let characters = Array(String(decoding: units[range], as: UTF16.self))
+                let alone = StyledText(utf16: Array(units[range]), runs: own.map { run in
+                    StyleRun(range: run.range.lowerBound - range.lowerBound ..< run.range.upperBound - range.lowerBound, style: run.style)
+                })
+                let width = Typesetter(alone, shaper: shaper).line(0 ..< range.count).width
+                // A part of it alone has none.
+                var room = RubyRoom()
+                if line.lowerBound <= range.lowerBound, range.upperBound <= line.upperBound {
+                    room = RubyRoom(ruby, width: width, characters: characters.count, size: attributes.font.size, isVertical: attributes.isVertical,
+                                    hasPrevious: range.lowerBound > line.lowerBound && !(number > 0 && kept[number - 1].attributes.hasRuby),
+                                    hasNext: range.upperBound < line.upperBound && !(number + 1 < kept.count && kept[number + 1].attributes.hasRuby))
+                    own = Self.adding(room, to: own, last: range.upperBound - (characters.last?.utf16.count ?? 0))
+                }
+                rubies[number] = RubiedPiece(room: room, width: width, characters: characters.count)
+            }
+            runs += own
+        }
+        self.pieces = kept
+        self.rubies = rubies
+        self.level = level
+        self.shaper = shaper
+        self.words = words
+        typesetter = Typesetter(StyledText(utf16: units, runs: runs), direction: kept.first?.attributes.paragraphDirection ?? .natural,
+                                level: level, embeddings: embeddings, shaper: shaper, words: words)
+    }
+
+    // MARK: Styles
+
+    /// One glyph, where its string starts; the rest takes no room.
+    private static func runs(of glyph: UInt32, _ range: Range<Int>, _ attributes: Attributes, _ style: TextStyle, _ units: [UInt16]) -> [StyleRun] {
+        let metrics = attributes.metrics
+        var style = style
+        style.box = Box(width: attributes.font.trackedAdvance(of: glyph), ascent: metrics.ascent, descent: metrics.descent)
+        let first = range.lowerBound + (UTF16.isLeadSurrogate(units[range.lowerBound]) && range.count > 1 ? 2 : 1)
+        var runs = [StyleRun(range: range.lowerBound ..< first, style: style)]
+        style.box?.width = 0
+        if first < range.upperBound { runs.append(StyleRun(range: first ..< range.upperBound, style: style)) }
+        return runs
+    }
+
+    /// A run with the tracking of the font that each character is drawn in added after it, which is all of it if
+    /// there is none.
+    private static func tracked(_ run: StyleRun, _ attributes: Attributes, _ shaper: TextShaper, _ units: [UInt16]) -> [StyleRun] {
+        guard run.style.box == nil else { return [run] }
+        if attributes.isVertical { return vertical(run, shaper, units) }
+        let font = attributes.font, own = font.addedTracking
+        guard own != 0 || font.tracksFallbacks || units[run.range].contains(where: mayBePicture) else { return [run] }
+        var fallbacks: [FontFace: Double] = [:]
+        func tracking(_ character: Character) -> Double {
+            guard character.unicodeScalars.contains(where: shows) else { return 0 }
+            if font.face.covers(character) { return own }
+            guard font.tracksFallbacks || character.utf16.contains(where: mayBePicture),
+                  let other = shaper.font(for: character, insteadOf: font, language: attributes.language) else { return 0 }
+            if let known = fallbacks[other.face] { return known }
+            let added = other.addedTracking
+            fallbacks[other.face] = added
+            return added
+        }
+        var runs: [StyleRun] = []
+        var start = run.range.lowerBound, end = start, last = 0.0
+        for character in String(decoding: units[run.range], as: UTF16.self).flatMap(withoutJoiners) {
+            let next = tracking(character)
+            if next != last, end > start {
+                runs.append(StyleRun(range: start ..< end, style: adding(last, to: run.style)))
+                start = end
+            }
+            last = next
+            end += character.utf16.count
+        }
+        if end > start { runs.append(StyleRun(range: start ..< end, style: adding(last, to: run.style))) }
+        return runs
+    }
+
+    /// A style with room after each character besides its kerning.
+    private static func adding(_ room: Double, to style: TextStyle) -> TextStyle {
+        guard room != 0 else { return style }
+        var style = style
+        // Kerning of 0 stands for none of the font's own.
+        if style.kerning == 0 { style.features.append(FontFeature("kern", 0)) }
+        let sum = (style.kerning ?? 0) + room
+        style.kerning = sum == 0 ? nil : sum
+        return style
+    }
+
+    /// Runs with the room for ruby: between their characters, and after the last also what is before the first.
+    private static func adding(_ room: RubyRoom, to runs: [StyleRun], last: Int) -> [StyleRun] {
+        runs.flatMap { run -> [StyleRun] in
+            let split = min(max(last, run.range.lowerBound), run.range.upperBound)
+            return [
+                StyleRun(range: run.range.lowerBound ..< split, style: adding(room.gap, to: run.style)),
+                StyleRun(range: split ..< run.range.upperBound, style: adding(room.last, to: run.style)),
+            ].filter { !$0.range.isEmpty }
+        }
+    }
+
+    /// A run of vertical text, in which each character has the room that its glyphs take downward.
+    private static func vertical(_ run: StyleRun, _ shaper: TextShaper, _ units: [UInt16]) -> [StyleRun] {
+        let parts = VerticalText.parts(of: run, units)
+        let rooms = VerticalText.rooms(parts, of: units, shaper)
+        return parts.flatMap { part in
+            var runs: [StyleRun] = []
+            var start = part.range.lowerBound, last: Double?
+            for index in part.range {
+                // A ligature is of its first character.
+                guard let room = rooms[index], room != last else { continue }
+                if let last, index > start {
+                    runs.append(StyleRun(range: start ..< index, style: adding(last, to: part.style)))
+                    start = index
+                }
+                last = room
+            }
+            return runs + [StyleRun(range: start ..< part.range.upperBound, style: adding(last ?? 0, to: part.style))]
+        }
+    }
+
+    /// Whether a unit may be of a character that is drawn as a picture.
+    private static func mayBePicture(_ unit: UInt16) -> Bool { unit >= 0x2000 }
+
+    /// A character, and what joins it to the next on its own, since that has no room to add to.
+    private static func withoutJoiners(_ character: Character) -> [Character] {
+        let scalars = character.unicodeScalars
+        // One that chooses between a picture and an outline is part of what it is after.
+        guard scalars.count > 1, let last = scalars.last, !shows(last), !last.properties.isVariationSelector,
+              let shown = scalars.lastIndex(where: shows) else { return [character] }
+        return [Character(String(scalars[...shown])), Character(String(scalars[scalars.index(after: shown)...]))]
+    }
+
+    /// Whether a character takes room, as a line's end or a joiner doesn't.
+    private static func shows(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.value >= 0x20, scalar.value < 0x7F { return true }
+        return !scalar.properties.isDefaultIgnorableCodePoint
+            && ![.control, .lineSeparator, .paragraphSeparator].contains(scalar.properties.generalCategory)
+    }
+
+    // MARK: Pieces
+
+    /// The number of the piece a character is in; the last one's at the end, and `nil` for an empty text.
+    private func piece(at index: Int) -> Int? {
+        guard !pieces.isEmpty else { return nil }
+        return min(pieces.partitioningIndex { $0.end > index }, pieces.count - 1)
+    }
+
+    /// What the character at an index is drawn like; the last one at the end, and `nil` for an empty text.
+    public func attributes(at index: Int) -> Attributes? { piece(at: index).map { pieces[$0].attributes } }
+
+    /// The part of the text a piece is.
+    public func range(ofPiece number: Int) -> Range<Int> { (number > 0 ? pieces[number - 1].end : 0) ..< pieces[number].end }
+
+    private func hasNext(_ number: Int) -> Bool { pieces[number].end < count && rubies[number + 1] == nil }
+
+    private func rubyRoom(of number: Int, hasPrevious: Bool, hasNext: Bool) -> RubyRoom? {
+        let attributes = pieces[number].attributes
+        guard let own = rubies[number], let ruby = attributes.ruby else { return nil }
+        return RubyRoom(ruby, width: own.width, characters: own.characters, size: attributes.font.size, isVertical: attributes.isVertical,
+                        hasPrevious: hasPrevious, hasNext: hasNext)
+    }
+
+    // MARK: Lines
+
+    /// Where a line that starts at `start` ends to fit `width`: after a word, or between any two characters if
+    /// `anywhere`, as in a ``Typesetter``.
+    ///
+    /// - Parameter offset: How far the line starts from where its tab stops are measured.
+    public func lineBreak(from start: Int, width: Double, offset: Double = 0, anywhere: Bool = false) -> Int {
+        guard start < count else { return start }
+        func end(_ width: Double) -> Int {
+            anywhere ? typesetter.clusterBreak(from: start, width: width, offset: offset)
+                : typesetter.lineBreak(from: start, width: width, offset: offset)
+        }
+        guard !rubies.isEmpty, let first = piece(at: start) else { return end(width) }
+        let isInside = range(ofPiece: first).lowerBound < start
+        var width = width
+        if let own = rubies[first] {
+            let room = own.room.width(characters: own.characters)
+            if isInside {
+                // The rest of a text with ruby has none, and not its room.
+                if room != 0 {
+                    let rest = text(for: start ..< count)
+                    if rest !== self { return rest.lineBreak(from: start, width: width, offset: offset, anywhere: anywhere) }
+                }
+            } else if let other = rubyRoom(of: first, hasPrevious: false, hasNext: hasNext(first)) {
+                // Ruby has other room at the line's start, but its end isn't known yet.
+                width -= other.width(characters: own.characters) - room
+            }
+        }
+        // Text with ruby isn't broken unless it is wider than the line, and then after its first character. Observed
+        // in Core Text on macOS 27.0.1 at 20 widths.
+        let found = end(width)
+        guard let cut = rubies.keys.first(where: { range(ofPiece: $0).lowerBound < found && found < range(ofPiece: $0).upperBound }) else { return found }
+        let cutStart = range(ofPiece: cut).lowerBound
+        return cutStart > start ? cutStart : typesetter.clusterBreak(from: start, width: 0, offset: offset)
+    }
+
+    /// The text as it is shaped for one of its lines.
+    private func text(for line: Range<Int>) -> AttributedText {
+        let isSame = rubies.allSatisfy { number, own in
+            let range = range(ofPiece: number)
+            guard range.overlaps(line) else { return true }
+            guard line.lowerBound <= range.lowerBound, range.upperBound <= line.upperBound else { return own.room.width(characters: own.characters) == 0 }
+            return own.room == rubyRoom(of: number, hasPrevious: range.lowerBound > line.lowerBound && rubies[number - 1] == nil,
+                                        hasNext: range.upperBound < line.upperBound && hasNext(number))
+        }
+        return isSame ? self : AttributedText(typesetter.text.units, pieces: pieces, level: level, shaper: shaper, words: words, line: line)
+    }
+
+    /// A line of part of the text, or of all of it, which is drawn as a line wherever it ends.
+    ///
+    /// - Parameter offset: How far the line starts from where its tab stops are measured.
+    public func line(_ range: Range<Int>? = nil, offset: Double = 0) -> TextLine {
+        let range = range ?? 0 ..< count
+        let text = text(for: range)
+        return TextLine(text: text, range: range, offset: offset, line: text.typesetter.line(range, offset: offset))
+    }
+}
+
+extension AttributedText.Attributes {
+
+    /// What the text is shaped with, without tracking and ruby.
+    fileprivate var style: TextStyle {
+        var style = TextStyle(font: font, language: language, features: features)
+        style.tabs = tabs
+        style.kerning = kerning
+        // No tracking leaves the font's own kerning as it is.
+        if let tracking {
+            style.kerning = tracking == 0 ? nil : tracking
+            // Kerning of 0 is still none of the font's own, as in Core Text. Observed on macOS 27.0.1 in the widths
+            // of lines.
+            if kerning == 0 { style.features.append(FontFeature("kern", 0)) }
+        }
+        switch ligatures {
+        case .some(.none): style.features += [FontFeature("liga", 0), FontFeature("clig", 0)]
+        case .all: style.features += [FontFeature("dlig"), FontFeature("hlig")]
+        case .standard, nil: break
+        }
+        style.box = box ?? font.fixedAdvance.map { Box(width: $0, ascent: font.ascent, descent: font.descent) }
+        return style
+    }
+}
+#endif

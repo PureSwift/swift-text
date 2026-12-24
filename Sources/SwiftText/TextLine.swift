@@ -1,0 +1,277 @@
+#if Shaping
+import SwiftTextFont
+
+/// A line of an ``AttributedText``, in points from where it is drawn: its left end on the baseline.
+public final class TextLine: Sendable {
+
+    let text: AttributedText
+    let line: Line
+
+    /// How far from where tab stops are measured it starts.
+    private let offset: Double
+
+    /// The text of the token of a truncated line.
+    private let token: AttributedText?
+
+    /// How tall its paragraph's style makes it.
+    private let styled: LineMetrics?
+
+    /// The part of the text it was made of; that of a truncated line is its original's.
+    public let range: Range<Int>
+
+    /// Its runs, from left to right.
+    public let runs: [TextRun]
+
+    init(text: AttributedText, range: Range<Int>, offset: Double, line: Line, token: AttributedText? = nil, metrics: LineMetrics? = nil) {
+        self.text = text
+        self.range = range
+        self.offset = offset
+        self.line = line
+        self.token = token
+        styled = metrics
+        var runs = Self.runs(of: line, text, token: token ?? text)
+        if runs.reduce(0, { $0 + $1.range.count }) < range.count {
+            // Without a token, what was left out is of the run before it.
+            let hasToken = token != nil && token !== text
+            for index in runs.indices where !runs[index].isRightToLeft && !(hasToken && runs[index].isToken) {
+                let start = runs[index].range.lowerBound
+                runs[index].range = start ..< (runs.map(\.range.lowerBound).filter { $0 > start }.min() ?? range.upperBound)
+            }
+        }
+        Self.setRubies(in: &runs, of: range, text)
+        self.runs = runs
+    }
+
+    private static func runs(of line: Line, _ text: AttributedText, token: AttributedText) -> [TextRun] {
+        var runs: [TextRun] = []
+        for placed in line.runs where !placed.run.glyphs.isEmpty {
+            let owner = placed.isToken ? token : text, piece = placed.run.style.tag, attributes = owner.pieces[piece].attributes
+            // What a glyph stands for after its first character is the same run.
+            if attributes.glyph != nil, placed.run.style.box?.width == 0, let last = runs.last, last.piece == piece,
+               last.range.upperBound == placed.run.range.lowerBound {
+                runs[runs.count - 1].range = last.range.lowerBound ..< placed.run.range.upperBound
+                continue
+            }
+            let run = TextRun(placed, piece: piece, attributes: attributes, units: owner.typesetter.text.units)
+            if runs.last == nil || !runs[runs.count - 1].append(run) { runs.append(run) }
+        }
+        return runs
+    }
+
+    /// Puts ruby beside its text, if the line has the whole of that or, once it was truncated, its start.
+    private static func setRubies(in runs: inout [TextRun], of range: Range<Int>, _ text: AttributedText) {
+        for (piece, rubied) in text.rubies {
+            let own = text.range(ofPiece: piece), room = rubied.room
+            guard range.lowerBound <= own.lowerBound, own.upperBound <= range.upperBound, let ruby = text.pieces[piece].attributes.ruby else { continue }
+            let indices = runs.indices.filter { runs[$0].piece == piece && !runs[$0].isToken }
+            guard let first = indices.first, let last = indices.last, let glyph = runs[first].glyphs.first,
+                  indices.contains(where: { runs[$0].range.lowerBound == own.lowerBound }) else { continue }
+            let metrics = indices.reduce(into: LineMetrics()) { $0.cover(runs[$1].metrics) }
+            let isWhole = indices.reduce(0) { $0 + runs[$1].range.count } == own.count
+            let width = isWhole ? indices.reduce(0) { $0 + runs[$1].width } : rubied.width + room.width(characters: rubied.characters)
+            let placed = ruby.placed(from: glyph.position.x - glyph.offset.x, width: width, room, metrics, isVertical: runs[first].isVertical)
+            for index in indices { runs[index].setRuby(placed, room, isFirst: index == first, isLast: index == last) }
+        }
+    }
+
+    public var glyphCount: Int { runs.reduce(0) { $0 + $1.glyphs.count } }
+
+    /// Its width, with any spaces at its end.
+    public var width: Double { line.width }
+
+    /// Whether its paragraph runs right to left.
+    public var isRightToLeft: Bool { line.isRightToLeft }
+
+    /// How much of its width is after what shows.
+    ///
+    /// The tracking after the last character that shows counts too, but not kerning, as in Core Text. Observed on
+    /// macOS 27.0.1.
+    public var trailingWhitespaceWidth: Double {
+        let units = text.typesetter.text.units
+        guard line.trailingWhitespaceWidth < line.width, let last = range.last(where: { !Self.isSpace(units[$0]) })
+        else { return line.trailingWhitespaceWidth }
+        return line.trailingWhitespaceWidth + (text.attributes(at: last)?.tracking ?? 0)
+    }
+
+    private static func isSpace(_ unit: UInt16) -> Bool { Unicode.Scalar(unit)?.properties.isWhitespace ?? false }
+
+    /// The most its runs go above and below its baseline, or what its paragraph's style has it be; nothing for an
+    /// empty line.
+    public var metrics: LineMetrics { styled ?? metrics(isMoved: true, isSpaced: false) }
+
+    /// How tall it is among other lines.
+    var spacedMetrics: LineMetrics { metrics(isMoved: true, isSpaced: true) }
+
+    /// - Parameters:
+    ///   - isMoved: Whether how far runs are above the baseline counts.
+    ///   - isSpaced: Whether what fonts add to their ascent does.
+    private func metrics(isMoved: Bool, isSpaced: Bool) -> LineMetrics {
+        runs.reduce(into: LineMetrics()) { all, run in
+            let offset = isMoved ? run.baselineOffset : 0
+            all.cover(LineMetrics(ascent: run.metrics.ascent + (isSpaced ? run.addedAscent : 0) + offset,
+                                  descent: run.metrics.descent - offset, leading: run.metrics.leading))
+        }
+    }
+
+    // MARK: Bounds
+
+    /// What a line's bounds are of. The numbers are Core Text's.
+    public struct BoundsOptions: OptionSet, Sendable {
+
+        public let rawValue: UInt
+
+        public init(rawValue: UInt) {
+            self.rawValue = rawValue
+        }
+
+        /// Without the room fonts ask for after it.
+        public static let withoutLeading = BoundsOptions(rawValue: 1)
+
+        /// Without punctuation at its ends that may be outside a column.
+        public static let hangingPunctuation = BoundsOptions(rawValue: 4)
+
+        /// What its glyphs cover.
+        public static let glyphs = BoundsOptions(rawValue: 8)
+
+        /// Without the spaces at its end.
+        public static let optical = BoundsOptions(rawValue: 16)
+    }
+
+    // Every one of these at an end hangs in Core Text. Observed on macOS 27.0.1 with a line that starts and ends with
+    // each mark of ASCII and 28 others.
+    private static let hangingAtStart = Set("\"'\u{AB}\u{BB}\u{2018}\u{2019}\u{201A}\u{201B}\u{201C}\u{201E}\u{2039}\u{203A}".utf16)
+    private static let hangingAtEnd = Set("\"',-.\u{AB}\u{BB}\u{2010}\u{2018}\u{2019}\u{201C}\u{201D}\u{2039}\u{203A}".utf16)
+
+    /// The room it takes, or what its glyphs cover; `nil` for a line without any.
+    ///
+    /// This doesn't have the room of ruby below the text, nor then the ``Font/addedAscent`` of its fonts, as in Core
+    /// Text. Observed on macOS 27.0.1 with seven fonts.
+    public func bounds(_ options: BoundsOptions = []) -> GlyphBounds? {
+        if options.contains(.glyphs) { return glyphBounds }
+        guard !runs.isEmpty else { return nil }
+        let below = runs.map(\.rubyDescent).max() ?? 0
+        var metrics = metrics(isMoved: false, isSpaced: below == 0)
+        metrics.descent -= below
+        if options.contains(.withoutLeading) { metrics.leading = 0 }
+
+        var left = isRightToLeft ? -line.trailingWhitespaceWidth : 0, right = left + width
+        if options.contains(.optical) || options.contains(.hangingPunctuation) {
+            if isRightToLeft { left += trailingWhitespaceWidth } else { right -= trailingWhitespaceWidth }
+        }
+        if options.contains(.hangingPunctuation) {
+            let units = text.typesetter.text.units
+            var shown = range
+            while let last = shown.last, Self.isSpace(units[last]) { shown.removeLast() }
+            let first = Set(shown.prefix { Self.hangingAtStart.contains(units[$0]) })
+            let last = Set(shown.reversed().prefix { Self.hangingAtEnd.contains(units[$0]) })
+            let start = width(of: first), end = width(of: last.subtracting(first))
+            left += isRightToLeft ? end : start
+            right -= isRightToLeft ? start : end
+        }
+        return GlyphBounds(left: left, bottom: -metrics.descent - metrics.leading, right: max(left, right), top: metrics.ascent)
+    }
+
+    private func width(of characters: Set<Int>) -> Double {
+        guard !characters.isEmpty else { return 0 }
+        return runs.reduce(0) { sum, run in
+            sum + run.glyphs.reduce(0) { $0 + (characters.contains($1.stringIndex) ? $1.advance : 0) }
+        }
+    }
+
+    /// What its glyphs cover; `nil` if they show nothing.
+    public var glyphBounds: GlyphBounds? {
+        runs.compactMap { $0.bounds() }.reduce(nil) { $0?.union($1) ?? $1 }
+    }
+
+    // MARK: Carets
+
+    /// The caret before a character, or at the line's end, as a ``Line`` has it.
+    public func caret(at index: Int) -> Line.Caret {
+        let caret = line.caret(at: index), moved = caretOffsets[caret.index] ?? 0
+        return Line.Caret(index: caret.index, primary: caret.primary + moved, secondary: caret.secondary + moved)
+    }
+
+    /// Both sides of each user-perceived character, from the line's left end to its right.
+    public var caretEdges: [Line.CaretEdge] {
+        let offsets = caretOffsets
+        return line.caretEdges.map { edge in
+            Line.CaretEdge(x: edge.x + (offsets[edge.isLeading ? edge.index : edge.index + 1] ?? 0), index: edge.index, isLeading: edge.isLeading)
+        }
+    }
+
+    /// The index in the text of the caret closest to a place in the line; `nil` for an empty line.
+    public func index(at x: Double) -> Int? { line.runs.isEmpty ? nil : line.index(at: x) }
+
+    /// How far carets are from where the line has them.
+    private var caretOffsets: [Int: Double] {
+        // A caret is in the middle of the kerning between two letters, as in Core Text; observed on macOS 27.0.1 with
+        // pairs of two fonts. The line has it there if all the kerning is in the first letter's advance, but a shaper
+        // may split it between the two: then half of the second's part is too little there, and too much after the
+        // second.
+        var offsets: [Int: Double] = [:]
+        for run in runs where !run.isRightToLeft && !run.isToken {
+            for (previous, glyph) in zip(run.glyphs, run.glyphs.dropFirst()) where previous.kerning + glyph.kerning != 0 {
+                offsets[glyph.stringIndex] = (previous.kerning + glyph.kerning) / 2
+            }
+        }
+        // The line has the room before text with ruby after it, and a caret is in the middle of that, too.
+        for (place, run) in runs.enumerated() where run.leading != 0 {
+            let piece = runs[place...].prefix { $0.piece == run.piece && !$0.isToken }
+            for glyph in piece.flatMap(\.glyphs).dropFirst() { offsets[glyph.stringIndex, default: 0] += run.leading }
+            if place > 0 { offsets[run.range.lowerBound, default: 0] += run.leading / 2 }
+            // At the line's end it is after all of it.
+            if let end = piece.last?.range.upperBound {
+                offsets[end, default: 0] += place + piece.count < runs.count ? run.leading / 2 : run.leading
+            }
+        }
+        // A font's own tracking isn't kerning, though the line was given it as that: carets are after all of it.
+        let shown = runs.filter { !$0.isToken }.flatMap { run in
+            run.glyphs.indices.map { place -> (glyph: TextRun.Glyph, left: Int, right: Int) in
+                // The carets at the glyph's sides are before a character and after it, which is before the next.
+                let own = run.glyphs[place].stringIndex, after = run.isRightToLeft ? place - 1 : place + 1
+                let next = run.glyphs.indices.contains(after) ? run.glyphs[after].stringIndex : run.range.upperBound
+                return (run.glyphs[place], run.isRightToLeft ? next : own, run.isRightToLeft ? own : next)
+            }
+        }
+        for (place, item) in shown.enumerated() where item.glyph.tracking != 0 {
+            guard place + 1 < shown.count else {
+                offsets[item.right, default: 0] += item.glyph.tracking
+                continue
+            }
+            let next = shown[place + 1]
+            // The line leaves a letter with marks as it is.
+            if next.glyph.advance == 0, isMark(next.glyph.stringIndex) { continue }
+            for index in Set([item.right, next.left]) { offsets[index, default: 0] += item.glyph.tracking / 2 }
+        }
+        return offsets
+    }
+
+    private func isMark(_ index: Int) -> Bool {
+        let category = Unicode.Scalar(text.typesetter.text.units[index])?.properties.generalCategory
+        return category == .nonspacingMark || category == .enclosingMark
+    }
+
+    /// How far from a column's left side it starts, to be as far to the right as a factor from `0` to `1` says.
+    public func penOffset(factor: Double, width: Double) -> Double {
+        (width - (self.width - trailingWhitespaceWidth)) * min(max(factor, 0), 1)
+    }
+
+    // MARK: Changing
+
+    /// The line with what doesn't fit `width` left out, and a token in place of that: itself if it fits, or was
+    /// truncated already, and `nil` if the token doesn't.
+    public func truncated(width: Double, at truncation: Typesetter.Truncation = .end, token: TextLine? = nil) -> TextLine? {
+        if self.width <= width || line.runs.contains(where: \.isToken) { return self }
+        return text.typesetter.truncatedLine(range, width: width, at: truncation, token: token?.line, offset: offset).map {
+            TextLine(text: text, range: range, offset: offset, line: $0, token: token?.text)
+        }
+    }
+
+    /// The line made as wide as a factor from `0` to `1` says of what it lacks. One that was truncated stays as it is.
+    public func justified(factor: Double = 1, width: Double) -> TextLine {
+        guard !line.runs.contains(where: \.isToken) else { return self }
+        return TextLine(text: text, range: range, offset: offset,
+                        line: text.typesetter.justifiedLine(range, width: width, factor: factor, offset: offset))
+    }
+}
+#endif

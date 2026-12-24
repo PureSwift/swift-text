@@ -8,22 +8,50 @@ public struct Font: Hashable, Sendable {
     public var face: FontFace
     public var size: Double
 
-    public init(face: FontFace, size: Double) {
+    /// How the glyphs are stretched, turned and slanted.
+    public var matrix = FontMatrix.identity
+
+    /// How tall lines of the font are, if not as the font says.
+    public var lineMetrics: LineMetrics?
+
+    /// How much higher than its ascent lines of the font are among others in an ``AttributedText``.
+    public var addedAscent = 0.0
+
+    /// Points added after each letter of an ``AttributedText``, besides any kerning.
+    public var tracking = 0.0
+
+    /// Whether letters of an ``AttributedText`` that another font stands in for have the tracking of that
+    /// one, though this font has none. Those drawn as pictures always do.
+    public var tracksFallbacks = false
+
+    /// How far every glyph of an ``AttributedText`` moves the pen, whatever the font says.
+    public var fixedAdvance: Double?
+
+    /// How the font's glyphs are laid out if they are pictures that aren't as large as the text.
+    public var pictures: PictureLayout?
+
+    public init(face: FontFace, size: Double, matrix: FontMatrix = .identity) {
         self.face = face
         self.size = size
+        self.matrix = matrix
     }
 
-    /// Points in a font unit.
-    var scale: Double { size / Double(face.unitsPerEm) }
+    /// The size text is shaped in: with how much wider the matrix makes it.
+    var layoutSize: Double { matrix.a > 0 ? size * matrix.a : size }
+
+    /// Points in a font unit along a line.
+    var scale: Double { layoutSize / Double(face.unitsPerEm) }
+
+    private var heightScale: Double { size / Double(face.unitsPerEm) * matrix.d }
 
     /// How far the font rises above the baseline.
-    public var ascent: Double { Double(face.ascent) * scale }
+    public var ascent: Double { lineMetrics?.ascent ?? Double(face.ascent) * heightScale }
 
     /// How far the font falls below the baseline; positive.
-    public var descent: Double { Double(face.descent) * scale }
+    public var descent: Double { lineMetrics?.descent ?? Double(face.descent) * heightScale }
 
     /// The gap the font asks for between lines.
-    public var leading: Double { Double(face.leading) * scale }
+    public var leading: Double { lineMetrics?.leading ?? Double(face.leading) * heightScale }
 
     /// A glyph's advance before kerning or other adjustments.
     public func advance(of glyph: UInt32) -> Double {
@@ -34,7 +62,10 @@ public struct Font: Hashable, Sendable {
     /// space's outline is empty.
     public func outline(of glyph: UInt32) -> [PathElement]? {
         // FreeType gives the outlines of an `hvgl` table 64 times as large as others.
-        face.outline(of: glyph).map { Self.elements($0, scale: face.hasShapeOutlines ? scale / 64 : scale) }
+        let scale = size / Double(face.unitsPerEm) / (face.hasShapeOutlines ? 64 : 1)
+        guard let outline = face.outline(of: glyph) else { return nil }
+        let elements = Self.elements(outline, scale: scale)
+        return matrix == .identity ? elements : elements.map { $0.applying(matrix) }
     }
 
     static func elements(_ outline: FreeTypeSwift.GlyphOutline, scale: Double) -> [PathElement] {
@@ -49,6 +80,32 @@ public struct Font: Hashable, Sendable {
             case .close: .close
             }
         }
+    }
+}
+
+/// How large a font's pictures are in text of its size, and where they go, in points.
+public struct PictureLayout: Hashable, Sendable {
+
+    /// The size they are drawn at.
+    public var side: Double
+
+    /// How far to the right of a glyph's place they are, and how far below it.
+    public var left: Double
+    public var bottom: Double
+
+    /// The room at their sides.
+    public var room: Double
+
+    /// The size of the text whose lines are as tall as theirs.
+    public var lineSize: Double
+
+    /// - Parameter lineSize: If `nil`, `side`.
+    public init(side: Double, left: Double = 0, bottom: Double = 0, room: Double = 0, lineSize: Double? = nil) {
+        self.side = side
+        self.left = left
+        self.bottom = bottom
+        self.room = room
+        self.lineSize = lineSize ?? side
     }
 }
 

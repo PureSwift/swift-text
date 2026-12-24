@@ -16,7 +16,7 @@ struct KnownGlyphs: Sendable {
 
 extension FontFace {
 
-    private func table(_ tag: String) -> TableBytes? { tables.table(tag) }
+    func table(_ tag: String) -> TableBytes? { tables.table(tag) }
 
     private func has(_ glyph: UInt32) -> Bool { glyph < tables.glyphCount }
 

@@ -68,7 +68,7 @@ public struct LineMetrics: Hashable, Sendable {
     /// What its fonts ask for between it and the next line.
     public var leading: Double
 
-    public init(ascent: Double, descent: Double, leading: Double) {
+    public init(ascent: Double = 0, descent: Double = 0, leading: Double = 0) {
         self.ascent = ascent
         self.descent = descent
         self.leading = leading
@@ -76,6 +76,13 @@ public struct LineMetrics: Hashable, Sendable {
 
     public init(_ line: Line) {
         self.init(ascent: line.ascent, descent: line.descent, leading: line.leading)
+    }
+
+    /// Makes it reach as far as another too.
+    mutating func cover(_ other: LineMetrics) {
+        ascent = max(ascent, other.ascent)
+        descent = max(descent, other.descent)
+        leading = max(leading, other.leading)
     }
 }
 

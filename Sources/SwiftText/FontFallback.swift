@@ -9,6 +9,15 @@ public protocol FontFallback: Sendable {
     /// A face that can draw `character`, in place of `face`; `nil` if there is none. Asked for each
     /// such character as text is shaped, so an answer that takes work should be kept.
     func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace?
+
+    /// A font of a face that was found here, with what else it needs, such as line heights of its own or
+    /// tracking. Its face and size stay. By default it stays as it is.
+    func adjusted(_ font: Font) -> Font
+}
+
+extension FontFallback {
+
+    public func adjusted(_ font: Font) -> Font { font }
 }
 
 /// Falls back to the first of a list of faces that has the character.

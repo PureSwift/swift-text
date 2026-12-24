@@ -143,6 +143,16 @@ public final class TextShaper: Sendable {
         return fallback.face(for: Character(base), insteadOf: own, language: style.language) ?? own
     }
 
+    /// The font of a face that text in a font is drawn in.
+    private func font(_ face: FontFace, for font: Font) -> Font {
+        face == font.face ? font : fallback.adjusted(Font(face: face, size: font.size, matrix: font.matrix))
+    }
+
+    /// The font that draws a character that another lacks; `nil` if there is none.
+    func font(for character: Character, insteadOf font: Font, language: String?) -> Font? {
+        fallback.face(for: character, insteadOf: font.face, language: language).map { self.font($0, for: font) }
+    }
+
     // MARK: Shaping
 
     /// How many characters on each side of an item HarfBuzz looks at, which is no more than five.
@@ -171,7 +181,7 @@ public final class TextShaper: Sendable {
             shaped = Self.shape(key)
             cache.withLock { $0[key] = shaped }
         }
-        let font = Font(face: item.face, size: item.style.font.size)
+        let font = font(item.face, for: item.style.font)
         let scale = font.scale
         var glyphs = shaped.glyphs.map { glyph in
             Glyph(id: glyph.glyph,
@@ -208,7 +218,7 @@ public final class TextShaper: Sendable {
             index += UTF16.width(scalar)
         }
         if item.level % 2 == 1 { glyphs.reverse() }
-        return GlyphRun(range: item.range, style: item.style, font: Font(face: item.face, size: item.style.font.size),
+        return GlyphRun(range: item.range, style: item.style, font: font(item.face, for: item.style.font),
                         script: item.script, level: item.level, glyphs: glyphs)
     }
 

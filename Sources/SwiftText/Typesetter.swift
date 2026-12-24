@@ -427,13 +427,13 @@ public final class Typesetter: Sendable {
                 let index = glyphs[position].stringIndex
                 guard index >= start, index < content else { continue }
                 if isSpace(index) {
-                    spaces.append((number, position, run.font.size))
+                    spaces.append((number, position, run.font.layoutSize))
                 } else if position + 1 < glyphs.count, !Self.joiningScripts.contains(run.script) {
                     // Between this and the glyph right of it, if that is another character's.
                     let next = glyphs[position + 1].stringIndex
                     let later = max(index, next)
                     if next != index, next < content, !isSpace(next), (min(index, next) + 1 ... later).contains(where: { startsCharacter[$0] }) {
-                        letters.append((number, position, run.font.size))
+                        letters.append((number, position, run.font.layoutSize))
                     }
                 }
             }

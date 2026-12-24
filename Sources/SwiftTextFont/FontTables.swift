@@ -76,13 +76,15 @@ public struct FontTables: Sendable {
             metrics.descent = -(hhea.i16(6) ?? 0)
             metrics.lineGap = hhea.i16(8) ?? 0
         }
-        /// A height from OS/2, else a letter's.
-        func height(_ offset: Int, _ letter: Unicode.Scalar) -> Double {
+        /// A height from OS/2, else one between that of a flat letter and that of a round one, which is taller. Core Text takes the middle, in whole units
+        /// (observed on macOS 27.0.1 with Skia, three of its styles and AppleMyungjo).
+        func height(_ offset: Int, _ flat: Unicode.Scalar, _ round: Unicode.Scalar) -> Double {
             if let height = table("OS/2")?.i16(offset), height > 0 { return Double(height) }
-            return letterHeight(letter)
+            let heights = [letterHeight(flat), letterHeight(round)].filter { $0 > 0 }
+            return heights.isEmpty ? 0 : (heights.reduce(0, +) / Double(heights.count)).rounded(.down)
         }
-        metrics.capHeight = height(88, "H")
-        metrics.xHeight = height(86, "x")
+        metrics.capHeight = height(88, "H", "O")
+        metrics.xHeight = height(86, "x", "o")
         self.metrics = metrics
     }
 

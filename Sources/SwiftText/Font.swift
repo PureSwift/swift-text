@@ -33,9 +33,13 @@ public struct Font: Hashable, Sendable {
     /// A glyph's outline, from its origin, or `nil` for a glyph that has none, such as an image. A
     /// space's outline is empty.
     public func outline(of glyph: UInt32) -> [PathElement]? {
-        let scale = scale
+        // FreeType gives the outlines of an `hvgl` table 64 times as large as others.
+        face.outline(of: glyph).map { Self.elements($0, scale: face.hasShapeOutlines ? scale / 64 : scale) }
+    }
+
+    static func elements(_ outline: FreeTypeSwift.GlyphOutline, scale: Double) -> [PathElement] {
         func point(_ point: OutlinePoint) -> Point { Point(x: point.x * scale, y: point.y * scale) }
-        return face.outline(of: glyph)?.elements.map { element in
+        return outline.elements.map { element in
             switch element {
             case .moveTo(let to): .move(to: point(to))
             case .lineTo(let to): .line(to: point(to))

@@ -241,7 +241,7 @@ public final class TextShaper: Sendable {
             // A morx table's ligatures are of letters as they are drawn, where few are beside each other that have one.
             if key.face.tables.table("morx") != nil { features.append(FontFeature("liga", 0)) }
         }
-        let shaped = key.face.harfBuzz.shape(
+        let shaped = key.face.shaping.shape(
             utf16: units,
             range: key.range,
             features: features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) },
@@ -258,7 +258,9 @@ public final class TextShaper: Sendable {
                scalar.isIgnorable, key.face.glyph(for: scalar) == nil {
                 return nil
             }
-            return ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster, xAdvance: glyph.xAdvance,
+            return ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster,
+                             // A mark that takes no room still takes none.
+                             xAdvance: glyph.xAdvance == 0 ? 0 : glyph.xAdvance + Float(key.face.advanceRemainder(of: glyph.glyph)),
                              xOffset: glyph.xOffset, yOffset: glyph.yOffset, isUnsafeToBreak: glyph.isUnsafeToBreak)
         }
         if isTurned { glyphs = turned(glyphs, of: key.units) }

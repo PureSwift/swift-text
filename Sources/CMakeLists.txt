@@ -13,4 +13,9 @@ if(SWIFTTEXT_SHAPING)
   target_compile_options(SwiftText PRIVATE "SHELL:-D Shaping")
   target_link_libraries(SwiftText PUBLIC
     HarfBuzzSwift FreeTypeSwift FontConfig PkgConfig::SWIFTTEXT_SHAPING_LIBS)
+
+  swifttext_add_library(SwiftTextCatalog)
+  target_compile_options(SwiftTextCatalog PRIVATE "SHELL:-D Shaping")
+  target_link_libraries(SwiftTextCatalog PUBLIC
+    SwiftText SwiftTextFont FontConfig PkgConfig::SWIFTTEXT_SHAPING_LIBS)
 endif()

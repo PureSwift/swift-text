@@ -1,8 +1,8 @@
 /// The outline of a glyph as a path, in font units with y pointing up.
-public struct GlyphOutline: Equatable, Sendable {
+public struct GlyphOutline: Hashable, Sendable {
 
     /// A point in font units.
-    public struct Point: Equatable, Sendable {
+    public struct Point: Hashable, Sendable {
 
         public var x: Double
 
@@ -15,7 +15,7 @@ public struct GlyphOutline: Equatable, Sendable {
     }
 
     /// One step of the path.
-    public enum Element: Equatable, Sendable {
+    public enum Element: Hashable, Sendable {
 
         /// Starts a contour.
         case move(to: Point)

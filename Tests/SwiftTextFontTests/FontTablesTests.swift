@@ -87,6 +87,31 @@ import CoreText
         #expect([5, 10, 15, 20, 90].map(tables.tracking) == [100, 100, 48, -3, -3])
     }
 
+    /// One axis from 100 to 900 with 400 as its default, whose place halfway up counts as three quarters.
+    @Test func variedAdvances() throws {
+        let fvar = words(1, 0, 16, 2, 1, 20, 0, 8) + Array("wght".utf8) + words(100, 0, 400, 0, 900, 0, 0, 256)
+        let avar = words(1, 0, 0, 1, 4, -16384, -16384, 0, 0, 8192, 12288, 16384, 16384)
+        // Two regions, up and down the axis, and two rows of changes, the first of 16 bits and the second of 8.
+        let regions = words(1, 2) + words(0, 16384, 16384) + words(-16384, -16384, 0)
+        let rows = words(2, 1, 2, 0, 1) + words(300) + [UInt8(bitPattern: -5)] + words(-50) + [7]
+        let store = words(1, 0, 12, 1, 0, 28) + regions + rows
+        // The first glyph has the second row, and all others the first.
+        let hvar = words(1, 0, 0, 20, 0, 20 + store.count, 0, 0, 0, 0) + store + [0, 0, 0, 2, 1, 0]
+        let varied = try #require(FontTables(file: file(["fvar": fvar, "avar": avar, "HVAR": hvar])))
+        func changes(_ weight: Double) -> [Double]? { VariedAdvances(varied.at([FontFile.tag("wght"): weight])).map { changes in [0, 1, 5].map(changes.change) } }
+        #expect(changes(400) == [0, 0, 0])
+        #expect(changes(650) == [-37.5, 225, 225] && changes(900) == [-50, 300, 300] && changes(2000) == changes(900))
+        #expect(changes(250) == [3.5, -2.5, -2.5])
+        // Without a map, rows are in the order of glyphs, and those past them don't change.
+        let plain = words(1, 0, 0, 20, 0, 0, 0, 0, 0, 0) + store
+        let other = try #require(FontTables(file: file(["fvar": fvar, "HVAR": plain]), variations: [FontFile.tag("wght"): 650]))
+        #expect(VariedAdvances(other).map { changes in [0, 1, 5].map(changes.change) } == [150, -25, 0])
+        // Tables that end early or are of a kind not known.
+        #expect(VariedAdvances(try #require(FontTables(file: file(["fvar": fvar])))) == nil)
+        #expect(VariedAdvances(try #require(FontTables(file: file(["fvar": fvar, "HVAR": Array(hvar.prefix(40))])))) == nil)
+        #expect(VariedAdvances(try #require(FontTables(file: file(["fvar": fvar, "avar": words(2, 0, 0, 1), "HVAR": hvar])))) == nil)
+    }
+
     @Test func features() throws {
         /// A name table's strings, from 256 on.
         let names = ["Case", "Upper", "Lower"], start = 6 + names.count * 12

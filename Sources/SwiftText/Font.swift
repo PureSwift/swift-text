@@ -55,7 +55,7 @@ public struct Font: Hashable, Sendable {
 
     /// A glyph's advance before kerning or other adjustments.
     public func advance(of glyph: UInt32) -> Double {
-        Double(face.harfBuzz.horizontalAdvance(of: glyph)) * scale
+        face.horizontalAdvance(of: glyph) * scale
     }
 
     /// A glyph's outline, from its origin, or `nil` for a glyph that has none, such as an image. A

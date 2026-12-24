@@ -67,6 +67,33 @@ import CoreText
                         "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Skia.ttf"]
         .filter(FileManager.default.fileExists)
 
+    /// Fonts whose advances have parts of units between their masters, and one whose are rounded.
+    @Test(arguments: ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/NewYork.ttf", "/System/Library/Fonts/Supplemental/Skia.ttf"].filter(FileManager.default.fileExists))
+    func variedAdvances(path: String) throws {
+        let data = try #require(NSData(contentsOfFile: path)), file = try #require(FontFile(path: path)), start = try #require(CTFontManagerCreateFontDescriptorFromData(data))
+        let axis = try #require(FontFace(file: file, path: path).tables.axes.first { $0.tag == FontFile.tag("wght") })
+        for part in [0.13, 0.5, 0.77] {
+            // Core Text goes by four decimals, and this weight has fewer.
+            let weight = ((axis.minimum + (axis.maximum - axis.minimum) * part) * 100).rounded() / 100
+            let varied = CTFontDescriptorCreateCopyWithAttributes(start, [kCTFontVariationAttribute: [axis.tag: weight]] as CFDictionary)
+            let font = CTFontCreateWithFontDescriptor(varied, 2048, nil)
+            // Core Text may set the axis of sizes by itself.
+            let places = try #require(CTFontCopyVariation(font) as? [UInt32: Double])
+            #expect(places[axis.tag] == weight)
+            let face = try FontFace(file: file, path: path, variations: Dictionary(uniqueKeysWithValues: places.map { (FontFile.name($0.key), $0.value) }))
+            let own = Font(face: face, size: 2048)
+            #expect(CTFontGetUnitsPerEm(font) == 2048 && face.unitsPerEm == 2048)
+            // Advances of the system's own fonts, whose names have a dot first, have the tracking for the size.
+            let tracking = face.tables.postScriptName?.hasPrefix(".") == true ? face.tables.tracking(at: 2048) : 0
+            for letter in "AHVagmo0. ".unicodeScalars {
+                let glyph = try #require(face.glyph(for: letter))
+                var id = CGGlyph(glyph)
+                let theirs = CTFontGetAdvancesForGlyphs(font, .horizontal, &id, nil, 1)
+                #expect(abs(own.advance(of: glyph) + tracking - theirs) < 0.01, "\(path) \(weight) \(letter) \(own.advance(of: glyph)) \(theirs)")
+            }
+        }
+    }
+
     @Test(arguments: files) func agreesWithCoreText(path: String) throws {
         let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL) as? [CTFontDescriptor] ?? []
         let file = try #require(FontFile(path: path))

@@ -12,6 +12,10 @@ public final class FontFace: Sendable {
 
     /// Shapes in font units, so one shaped text serves every size.
     let harfBuzz: HarfBuzzFont
+    /// The same font for shaping, with parts of units where Core Text has them.
+    let shaping: HarfBuzzFont
+    /// What its place on its axes adds to advances, where Core Text has parts of units.
+    private let changes: VariedAdvances?
 
     private let freeType: FreeTypeFace
 
@@ -93,6 +97,10 @@ public final class FontFace: Sendable {
         }) else { throw SfntError.missingTable }
         self.tables = tables
         self.harfBuzz = harfBuzz
+        // Core Text keeps the parts of units that an HVAR table gives, and rounds the advances of variable fonts without one
+        // (observed on macOS 27.0.1).
+        changes = tables.variations.isEmpty ? nil : VariedAdvances(tables)
+        shaping = changes != nil ? try HarfBuzzFont(face: face, size: Float(face.unitsPerEm), variations: variations.mapValues { Float($0) }) : harfBuzz
         unitsPerEm = face.unitsPerEm
         ascent = freeType.designAscender
         descent = -freeType.designDescender
@@ -120,6 +128,15 @@ public final class FontFace: Sendable {
         return covers(string.precomposedStringWithCanonicalMapping.unicodeScalars)
             || covers(string.decomposedStringWithCanonicalMapping.unicodeScalars)
     }
+
+    /// The part of a unit that a glyph's advance has besides what HarfBuzz gives, which is rounded.
+    func advanceRemainder(of glyph: UInt32) -> Double {
+        guard let change = changes?.change(of: glyph) else { return 0 }
+        return change - change.rounded()
+    }
+
+    /// A glyph's advance in font units, before kerning or other adjustments.
+    func horizontalAdvance(of glyph: UInt32) -> Double { Double(harfBuzz.horizontalAdvance(of: glyph)) + advanceRemainder(of: glyph) }
 
     /// A glyph's outline in font units, y up, or `nil` for a glyph that has none, such as an image.
     func outline(of glyph: UInt32) -> FreeTypeSwift.GlyphOutline? {

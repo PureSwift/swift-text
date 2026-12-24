@@ -173,13 +173,31 @@ import CoreText
         Change(testDescription: "vertical", attributes: { $0.isVertical = true }, native: { [kCTVerticalFormsAttributeName: true] }),
     ]
 
-    /// Core Text has the kerning of letters that are turned around at the other of two, so only their order is compared.
-    @Test(arguments: 0 ..< 4, ["a, b.", "12 34", "abc def!", "\u{5D0}\u{5D1} cd"])
+    @Test(arguments: 0 ..< 4, ["a, b.", "12 34", "abc def!", "AVAT (To)", "office", "\u{5D0}\u{5D1} cd"])
     func directionsAsCoreText(_ number: Int, _ string: String) {
         let native = [kCTFontAttributeName: CoreTextLine.font(Fixtures.inter, size: 20), kCTWritingDirectionAttributeName: [number]] as [CFString: Any]
         let theirs = Self.measure(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary)), 0)
         let ours = Self.measure(Self.line(string) { $0.direction = .init(isRightToLeft: number & 1 != 0, isOverride: number & 2 != 0) }, 0)
         #expect(ours.glyphs.map(\.index) == theirs.glyphs.map(\.index) && ours.glyphs.map(\.id) == theirs.glyphs.map(\.id))
+        #expect(zip(ours.glyphs, theirs.glyphs).allSatisfy { abs($0.x - $1.x) < 0.02 }, "\(ours.glyphs)\n\(theirs.glyphs)")
+    }
+
+    /// Letters that are turned around are kerned as they are written where a font does so in GPOS, and as they are
+    /// drawn where it has a kern table.
+    @Test(arguments: ["/System/Library/Fonts/Supplemental/Georgia.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf",
+                      "/System/Library/Fonts/Supplemental/Impact.ttf", "/System/Library/Fonts/Supplemental/Cochin.ttc"]
+        .filter(FileManager.default.fileExists), ["AVAT", "To, Yo.", "a(b)c", "office"])
+    func turnedLetters(_ path: String, _ string: String) throws {
+        let file = try #require(FontFile(path: path)), face = try FontFace(file: file, path: path)
+        let native = CTFontCreateWithName(try #require(face.tables.postScriptName) as CFString, 1000, nil)
+        let attributes = [kCTFontAttributeName: native, kCTWritingDirectionAttributeName: [3]] as [CFString: Any]
+        let theirs = Self.measure(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, attributes as CFDictionary)), 0)
+        let ours = Self.measure(Self.line(string) {
+            $0.font = Font(face: face, size: 1000)
+            $0.direction = .init(isRightToLeft: true, isOverride: true)
+        }, 0)
+        #expect(ours.glyphs.map(\.id) == theirs.glyphs.map(\.id))
+        #expect(zip(ours.glyphs, theirs.glyphs).allSatisfy { $0.index == $1.index && abs($0.x - $1.x) < 2 }, "\(ours.glyphs)\n\(theirs.glyphs)")
     }
 
     @Test(arguments: changes, ["ab  ", "AVAV", "Hello, world.", "office AV"])

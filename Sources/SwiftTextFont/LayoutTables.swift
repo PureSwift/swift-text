@@ -22,6 +22,20 @@ extension FontTables {
         return features
     }
 
+    /// Whether letters that are made to run the other way, as Latin ones from right to left, are kerned with those
+    /// beside them as they are written; if not, it is as they are drawn.
+    ///
+    /// Core Text does the first with fonts that kern in GPOS, or have only OpenType's tables, and the second
+    /// with those that have kern, kerx or morx tables instead. Observed on macOS 27.0.1 with 401 installed fonts.
+    public var kernsAsWritten: Bool {
+        hasFeature("kern", in: "GPOS") || ["kern", "kerx", "morx", "mort"].allSatisfy { table($0) == nil }
+    }
+
+    private func hasFeature(_ tag: String, in name: String) -> Bool {
+        guard let table = table(name), let list = table.u16(6), let count = table.u16(list) else { return false }
+        return (0 ..< count).contains { table.tag(list + 2 + $0 * 6) == tag }
+    }
+
     /// A type of feature that a feat table lists, and how it can be set.
     public struct TypedFeature: Hashable, Sendable {
         /// Its number.

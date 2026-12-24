@@ -1,4 +1,5 @@
 #if Shaping
+private import CHarfBuzz
 import HarfBuzzSwift
 
 /// The glyphs of part of a text in one font, script and direction.
@@ -231,11 +232,20 @@ public final class TextShaper: Sendable {
         for index in controls { units[index] = 0x20 }
 
         let script = Script(key.script) ?? .common
+        // Letters made to run the other way are shaped as they are drawn, which is what HarfBuzz does, or as they are
+        // written, and then turned around.
+        let isTurned = key.isRightToLeft && !isRightToLeft(script: key.script) && key.face.tables.kernsAsWritten
+        var features = key.features
+        if isTurned {
+            mirror(&units, in: key.range, face: key.face)
+            // A morx table's ligatures are of letters as they are drawn, where few are beside each other that have one.
+            if key.face.tables.table("morx") != nil { features.append(FontFeature("liga", 0)) }
+        }
         let shaped = key.face.harfBuzz.shape(
             utf16: units,
             range: key.range,
-            features: key.features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) },
-            direction: key.isRightToLeft ? .rightToLeft : .leftToRight,
+            features: features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) },
+            direction: key.isRightToLeft && !isTurned ? .rightToLeft : .leftToRight,
             script: script,
             // Without a language HarfBuzz would take the process's, and shape differently by locale.
             language: Language(key.language ?? "und"),
@@ -251,6 +261,7 @@ public final class TextShaper: Sendable {
             return ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster, xAdvance: glyph.xAdvance,
                              xOffset: glyph.xOffset, yOffset: glyph.yOffset, isUnsafeToBreak: glyph.isUnsafeToBreak)
         }
+        if isTurned { glyphs = turned(glyphs, of: key.units) }
         if !controls.isEmpty {
             for index in glyphs.indices where controls.contains(glyphs[index].cluster) {
                 glyphs[index].xAdvance = 0
@@ -264,6 +275,50 @@ public final class TextShaper: Sendable {
             }
         }
         return ShapedItem(glyphs: glyphs)
+    }
+
+    /// Whether a script's letters run from right to left on their own.
+    private static func isRightToLeft(script: String) -> Bool {
+        hb_script_get_horizontal_direction(hb_script_from_string(script, Int32(script.utf8.count))) == HB_DIRECTION_RTL
+    }
+
+    /// Puts the other of each pair, such as of brackets, in its place where a face has it.
+    private static func mirror(_ units: inout [UInt16], in range: Range<Int>, face: FontFace) {
+        for index in range {
+            guard let scalar = Unicode.Scalar(units[index]), scalar.properties.isBidiMirrored,
+                  let other = Unicode.Scalar(hb_unicode_mirroring(hb_unicode_funcs_get_default(), scalar.value)),
+                  other.value <= 0xFFFF, face.glyph(for: other) != nil else { continue }
+            units[index] = UInt16(other.value)
+        }
+    }
+
+    /// Glyphs from left to right in the order of their text, from right to left. Those of one user-perceived
+    /// character stay where they are to each other.
+    private static func turned(_ glyphs: [ShapedItem.Glyph], of units: [UInt16]) -> [ShapedItem.Glyph] {
+        var starts: [Int] = []
+        for character in String(decoding: units, as: UTF16.self) {
+            starts.append(contentsOf: repeatElement(starts.count, count: character.utf16.count))
+        }
+        var turned: [ShapedItem.Glyph] = [], end = glyphs.count
+        while end > 0 {
+            var start = end - 1
+            while start > 0, starts[glyphs[start - 1].cluster] == starts[glyphs[end - 1].cluster] { start -= 1 }
+            // Where the pen is before each, in the order of the text and then in the other.
+            var before: Float = 0, places: [Float] = []
+            for glyph in glyphs[start ..< end] {
+                places.append(before)
+                before += glyph.xAdvance
+            }
+            var pen: Float = 0
+            for index in (start ..< end).reversed() {
+                var glyph = glyphs[index]
+                glyph.xOffset += places[index - start] - pen
+                pen += glyph.xAdvance
+                turned.append(glyph)
+            }
+            end = start
+        }
+        return turned
     }
 
     private static func scalar(at index: Int, in units: [UInt16]) -> Unicode.Scalar? {
@@ -282,7 +337,7 @@ struct ShapedItem: Sendable {
         let glyph: UInt32
         var cluster: Int
         var xAdvance: Float
-        let xOffset: Float
+        var xOffset: Float
         let yOffset: Float
         let isUnsafeToBreak: Bool
     }

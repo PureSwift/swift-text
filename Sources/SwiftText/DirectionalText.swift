@@ -8,6 +8,22 @@ public enum WritingDirection: Hashable, Sendable {
     case rightToLeft
 }
 
+/// A part of a text that runs a way of its own, as between the Unicode Bidirectional Algorithm's embedding
+/// or override characters.
+public struct EmbeddedDirection: Hashable, Sendable {
+
+    /// The UTF-16 units it is for. In each paragraph it is in, it is embedded there.
+    public var range: Range<Int>
+    public var isRightToLeft: Bool
+
+    /// Whether its characters all run that way, whatever their own; otherwise only what is around them does.
+    public var isOverride: Bool
+
+    public init(range: Range<Int>, isRightToLeft: Bool, isOverride: Bool = false) {
+        (self.range, self.isRightToLeft, self.isOverride) = (range, isRightToLeft, isOverride)
+    }
+}
+
 /// A text's characters' directions, by UTF-16 unit.
 struct DirectionalText: Sendable {
 
@@ -20,8 +36,10 @@ struct DirectionalText: Sendable {
     /// Where each paragraph starts, and its own level.
     let paragraphs: [(start: Int, level: UInt8)]
 
-    /// - Parameter level: A level for all of the text, in place of those its characters have.
-    init(_ units: [UInt16], direction: WritingDirection, level forced: UInt8? = nil) {
+    /// - Parameters:
+    ///   - level: A level for all of the text, in place of those its characters have.
+    ///   - embeddings: Parts that run ways of their own, in order, none in another.
+    init(_ units: [UInt16], direction: WritingDirection, level forced: UInt8? = nil, embeddings: [EmbeddedDirection] = []) {
         let string = String(decoding: units, as: UTF16.self)
         let scalars = Array(string.unicodeScalars)
         let scalarClasses = scalars.map(BidiClass.init)
@@ -31,6 +49,13 @@ struct DirectionalText: Sendable {
         levels.reserveCapacity(units.count)
         var paragraphs: [(start: Int, level: UInt8)] = []
         var start = 0
+        /// Where each scalar starts, in units.
+        var places: [Int] = []
+        if !embeddings.isEmpty {
+            places.reserveCapacity(scalars.count + 1)
+            places.append(0)
+            for scalar in scalars { places.append(places[places.count - 1] + UTF16.width(scalar)) }
+        }
         while start < scalars.count {
             // A paragraph ends with its separator, or with both of a carriage return and line feed.
             var end = start
@@ -45,7 +70,7 @@ struct DirectionalText: Sendable {
             case .rightToLeft: 1
             } }
             paragraphs.append((levels.count, level))
-            let resolved = forced.map { [UInt8](repeating: $0, count: range.count) } ?? BidiAlgorithm.levels(of: Array(scalarClasses[range]), brackets: scalars[range].map(BidiAlgorithm.Bracket.init), baseLevel: level)
+            let resolved = forced.map { [UInt8](repeating: $0, count: range.count) } ?? Self.levels(scalars, scalarClasses, range, baseLevel: level, embeddings, places)
             for index in range {
                 for _ in 0 ..< UTF16.width(scalars[index]) {
                     classes.append(scalarClasses[index])
@@ -64,6 +89,41 @@ struct DirectionalText: Sendable {
         self.classes = classes
         self.levels = levels
         self.paragraphs = paragraphs
+    }
+
+    /// The levels of a paragraph's scalars, with the characters that embed parts of it as if they were in it.
+    private static func levels(_ scalars: [Unicode.Scalar], _ classes: [BidiClass], _ range: Range<Int>, baseLevel: UInt8,
+                               _ embeddings: [EmbeddedDirection], _ places: [Int]) -> [UInt8] {
+        // What ends a paragraph isn't in anything.
+        var end = range.upperBound
+        while end > range.lowerBound, classes[end - 1] == .B { end -= 1 }
+        let parts = embeddings.compactMap { embedding -> (range: Range<Int>, start: BidiClass)? in
+            let part = (places.partitioningIndex { $0 >= embedding.range.lowerBound } ..< places.partitioningIndex { $0 >= embedding.range.upperBound })
+                .clamped(to: range.lowerBound ..< end)
+            guard !part.isEmpty else { return nil }
+            return (part, embedding.isOverride ? embedding.isRightToLeft ? .RLO : .LRO : embedding.isRightToLeft ? .RLE : .LRE)
+        }
+        var marked: [BidiClass] = [], brackets: [BidiAlgorithm.Bracket?] = [], own: [Int] = []
+        func add(_ scalars: ArraySlice<Unicode.Scalar>, _ classes: ArraySlice<BidiClass>) {
+            own += marked.count ..< marked.count + classes.count
+            marked += classes
+            brackets += scalars.map(BidiAlgorithm.Bracket.init)
+        }
+        func add(_ mark: BidiClass) {
+            marked.append(mark)
+            brackets.append(nil)
+        }
+        var start = range.lowerBound
+        for part in parts {
+            add(scalars[start ..< part.range.lowerBound], classes[start ..< part.range.lowerBound])
+            add(part.start)
+            add(scalars[part.range], classes[part.range])
+            add(.PDF)
+            start = part.range.upperBound
+        }
+        add(scalars[start ..< range.upperBound], classes[start ..< range.upperBound])
+        let levels = BidiAlgorithm.levels(of: marked, brackets: brackets, baseLevel: baseLevel)
+        return own.map { levels[$0] }
     }
 
     /// The levels of a line's units, with the spaces and line ends at its end at their paragraph's level.

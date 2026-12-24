@@ -1,5 +1,6 @@
 #if Shaping
 import FreeTypeSwift
+import SwiftTextFont
 
 /// A face at a size, in points. Measurements are in points with y up, and aren't rounded.
 public struct Font: Hashable, Sendable {
@@ -47,23 +48,9 @@ public struct Font: Hashable, Sendable {
     }
 }
 
-public struct Point: Hashable, Sendable {
-
-    public var x: Double
-    public var y: Double
-
-    public init(x: Double, y: Double) {
-        self.x = x
-        self.y = y
-    }
-}
+/// A place, with y pointing up.
+public typealias Point = SwiftTextFont.GlyphOutline.Point
 
 /// A piece of an outline.
-public enum PathElement: Hashable, Sendable {
-    case move(to: Point)
-    case line(to: Point)
-    case quadCurve(to: Point, control: Point)
-    case curve(to: Point, control1: Point, control2: Point)
-    case close
-}
+public typealias PathElement = SwiftTextFont.GlyphOutline.Element
 #endif

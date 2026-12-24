@@ -110,6 +110,24 @@ style.tag = 1                                             // your own number; ea
 
 Missing characters go to the installed font FontConfig finds closest. `TextShaper(fallback:)` takes another choice, such as a `FallbackList` of faces.
 
+### Reading font files
+
+The `SwiftTextFont` module is pure Swift and needs none of the C libraries. `SfntFont` reads a font's characters and outlines, and `FontTables` what else its file says:
+
+```swift
+import SwiftTextFont
+
+let file = FontFile(FontData(bytes))!                     // or FontData(unsafeMemory:owner:), for a mapped file
+let tables = FontTables(file: file, face: 0, variations: [FontFile.tag("wght"): 700])!
+tables.fullName               // names, in the languages asked for
+tables.metrics                // heights, in units; unitsPerEm of them make the font's size
+tables.axes                   // and instances, the places on them that have names
+tables.layoutFeatures         // the OpenType features it has
+tables.verticalAdvance(12)    // and origins, for text that goes down
+let colors = ColorGlyphs(glyphCount: tables.glyphCount) { tables.table($0) }
+colors?.picture(12, pixelsPerEm: 40)                      // or layers(_:), for a glyph of several colors
+```
+
 ### What it does with a text
 
 1. Finds the direction of each paragraph and character, following [Annex 9](https://www.unicode.org/reports/tr9/) of Unicode, and splits the text where it changes.

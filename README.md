@@ -110,6 +110,27 @@ style.tag = 1                                             // your own number; ea
 
 Missing characters go to the installed font FontConfig finds closest. `TextShaper(fallback:)` takes another choice, such as a `FallbackList` of faces.
 
+### Attributed text
+
+An `AttributedText` has what a font alone doesn't say: tracking, baselines moved up or down, ligatures, directions, upright vertical text, ruby and glyphs of your choice. Its lines and frames are measured as Core Text's are.
+
+```swift
+var attributes = AttributedText.Attributes(font: font)
+attributes.tracking = 1.5                                 // kerning stays on
+attributes.isVertical = true                              // upright, in a line to be turned a quarter clockwise
+
+let small = AttributedText("かんじ", attributes: .init(font: Font(face: face, size: 8)))
+attributes.ruby = Ruby(alignment: .center, texts: [.before: small.line()])
+
+let line = AttributedText("漢字", attributes: attributes).line()
+for run in line.runs {
+    for glyph in run.glyphs { draw(glyph.id, in: run.font, at: run.origin(of: glyph)) }
+    for ruby in run.rubies { draw(ruby.line, at: ruby.origin) }
+}
+```
+
+A `Font` can have a matrix, line heights and tracking of its own, and a `FontFallback` can adjust the fonts it finds in the same way.
+
 ### Reading font files
 
 The `SwiftTextFont` module is pure Swift and needs none of the C libraries. `SfntFont` reads a font's characters and outlines, and `FontTables` what else its file says:
@@ -157,7 +178,8 @@ Line ends take a place in the text but no width. A tab has its width only in a l
 
 - Justifying a line narrower than it is, or so wide that its spaces grow by more than half the font's size, doesn't share the difference between spaces and letters just as Core Text does.
 - In a shape, where text of several sizes or with tabs is beside a hole, or a gap is narrower than a character, some lines break at other places than Core Text's.
-- Vertical text is set turned on its side, with no upright characters.
+- A `Typesetter` sets vertical text turned on its side; only an `AttributedText` has upright characters.
+- Where letters are made to run the other way, as with `Direction(isRightToLeft: true, isOverride: true)`, kerning is after the other letter of a pair than in Core Text.
 - Emoji and text presentation selectors don't affect which font is chosen.
 
 ## Testing

@@ -51,13 +51,15 @@ public final class Typesetter: Sendable {
     ///   - direction: The direction of the text's paragraphs.
     ///   - level: If not `nil`, all of the text runs left to right (`0`) or right to left (`1`), whatever
     ///     its letters.
+    ///   - embeddings: Parts of the text that run ways of their own, in order, none in another. The
+    ///     paragraphs around them keep their directions.
     ///   - words: Finds words in Thai, Lao, Khmer and Burmese. Without it such text breaks at spaces, or
     ///     between any two characters if it must.
-    public init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil, shaper: TextShaper,
-                words: WordFinder? = nil) {
+    public init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil,
+                embeddings: [EmbeddedDirection] = [], shaper: TextShaper, words: WordFinder? = nil) {
         self.text = text
         self.shaper = shaper
-        directions = DirectionalText(text.units, direction: direction, level: level)
+        directions = DirectionalText(text.units, direction: direction, level: level, embeddings: embeddings)
         items = shaper.items(in: text, directions: directions)
         runs = items.map { shaper.shape($0, of: text) }
         self.words = words

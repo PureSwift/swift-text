@@ -66,6 +66,32 @@ import Testing
         #expect(mixed.lines(width: 100).map(\.isRightToLeft) == [false, true, false])
     }
 
+    /// Embedded as with the characters that Unicode has for it, which these have beside the same text.
+    @Test(arguments: ["abc def!", "ab (12) אב, cd", "12 34", "אב cd גד", "a, b.", "אב\ncd!\n12 גד"], [(false, false), (true, false), (false, true), (true, true)])
+    func directionsOfParts(string: String, way: (isRightToLeft: Bool, isOverride: Bool)) {
+        let units = Array(string.utf16), mark: UInt16 = way.isOverride ? way.isRightToLeft ? 0x202E : 0x202D : way.isRightToLeft ? 0x202B : 0x202A
+        for range in [0 ..< units.count, 1 ..< units.count - 1, 2 ..< 4, 3 ..< 3] {
+            let text = DirectionalText(units, direction: .natural, embeddings: [EmbeddedDirection(range: range, isRightToLeft: way.isRightToLeft, isOverride: way.isOverride)])
+            var marked: [UInt16] = [], own: [Int] = []
+            for index in units.indices {
+                let isInside = range.contains(index) && units[index] != 0x0A
+                if isInside, index == range.lowerBound || units[index - 1] == 0x0A { marked.append(mark) }
+                own.append(marked.count)
+                marked.append(units[index])
+                if isInside, index + 1 == range.upperBound || units[index + 1] == 0x0A { marked.append(0x202C) }
+            }
+            let expected = DirectionalText(marked, direction: .natural)
+            #expect(text.levels == own.map { expected.levels[$0] }, "\(range)")
+            #expect(text.paragraphs.map(\.level) == DirectionalText(units, direction: .natural).paragraphs.map(\.level))
+        }
+    }
+
+    @Test func directionsOfSeveralParts() {
+        let units = Array("abcdef".utf16), text = DirectionalText(units, direction: .natural, embeddings: [
+            EmbeddedDirection(range: 1 ..< 3, isRightToLeft: true, isOverride: true), EmbeddedDirection(range: 3 ..< 5, isRightToLeft: false, isOverride: true)])
+        #expect(text.levels == [0, 1, 1, 2, 2, 0])
+    }
+
     @Test func wordsOfScriptsWithoutSpaces() {
         // Two words, the second at 6. Found by a dictionary elsewhere.
         let string = "สวัสดีครับ"

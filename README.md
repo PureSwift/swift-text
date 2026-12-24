@@ -179,7 +179,7 @@ Line ends take a place in the text but no width. A tab has its width only in a l
 - Justifying a line narrower than it is, or so wide that its spaces grow by more than half the font's size, doesn't share the difference between spaces and letters just as Core Text does.
 - In a shape, where text of several sizes or with tabs is beside a hole, or a gap is narrower than a character, some lines break at other places than Core Text's.
 - A `Typesetter` sets vertical text turned on its side; only an `AttributedText` has upright characters.
-- Where letters are made to run the other way, as with `Direction(isRightToLeft: true, isOverride: true)`, kerning is after the other letter of a pair than in Core Text.
+- Where letters are made to run the other way, as with `Direction(isRightToLeft: true, isOverride: true)`, accents that a font has no whole letters for can be in another place than Core Text's, and so can ligatures of fonts that have both a `GSUB` and a `kern` table.
 - Emoji and text presentation selectors don't affect which font is chosen.
 
 ## Testing

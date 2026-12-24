@@ -3,6 +3,8 @@ target_link_libraries(SwiftTextFont PUBLIC
   BinaryParsing)
 
 swifttext_add_library(SwiftText)
+target_link_libraries(SwiftText PUBLIC
+  SwiftTextFont)
 if(SWIFTTEXT_SHAPING)
   # The C modules under HarfBuzzSwift, FreeTypeSwift and FontConfig import the
   # libraries' own headers, so the compiler needs their include directories.

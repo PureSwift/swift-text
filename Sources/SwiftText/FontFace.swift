@@ -2,6 +2,7 @@
 import Foundation
 import FreeTypeSwift
 import HarfBuzzSwift
+import SwiftTextFont
 
 /// A face of a font file, with a variable font's axes set: what text is shaped with, at any size.
 ///
@@ -13,6 +14,12 @@ public final class FontFace: Sendable {
     let harfBuzz: HarfBuzzFont
 
     private let freeType: FreeTypeFace
+
+    /// What the font's file says beside its glyphs: its names, axes and heights, for where this is on the axes.
+    public let tables: FontTables
+
+    /// What takes work to find out about the glyphs.
+    let known = Locked(KnownGlyphs())
 
     /// The size of the em square, which the metrics below are measured against.
     public let unitsPerEm: Int
@@ -42,29 +49,55 @@ public final class FontFace: Sendable {
     ///   - variations: Coordinates on a variable font's axes, such as `["wght": 700]`; axes left out
     ///     keep their defaults.
     public convenience init(path: String, index: Int = 0, variations: [String: Double] = [:]) throws {
-        try self.init(harfBuzz: HarfBuzzFace(path: path, index: index),
-                      freeType: FreeTypeFace(library: FreeTypeLibrary(), path: path, index: index),
-                      file: (path, index), variations: variations)
+        let harfBuzz = try HarfBuzzFace(path: path, index: index)
+        guard let file = FontFile(path: path) else { throw SfntError.notAFont }
+        try self.init(harfBuzz: harfBuzz, freeType: FreeTypeFace(library: FreeTypeLibrary(), path: path, index: index),
+                      tables: file, file: (path, index), index: index, variations: variations)
     }
 
     /// Opens a face of in-memory font data, which is copied.
     public convenience init(data: Data, index: Int = 0, variations: [String: Double] = [:]) throws {
-        try self.init(harfBuzz: HarfBuzzFace(data: data, index: index),
-                      freeType: FreeTypeFace(library: FreeTypeLibrary(), data: data, index: index),
-                      file: nil, variations: variations)
+        let harfBuzz = try HarfBuzzFace(data: data, index: index)
+        guard let file = FontFile(data: data) else { throw SfntError.notAFont }
+        try self.init(harfBuzz: harfBuzz, freeType: FreeTypeFace(library: FreeTypeLibrary(), data: data, index: index),
+                      tables: file, file: nil, index: index, variations: variations)
     }
 
-    private init(harfBuzz face: HarfBuzzFace, freeType: consuming FreeTypeFace, file: (path: String, index: Int)?,
-                 variations: [String: Double]) throws {
-        harfBuzz = try HarfBuzzFont(face: face, variations: variations.mapValues { Float($0) })
+    /// Opens a face of a file that was read before, as one with several faces is only read once.
+    ///
+    /// - Parameter path: Where the file is; `nil` for one from memory, whose bytes are copied.
+    public convenience init(file: FontFile, path: String?, index: Int = 0, variations: [String: Double] = [:]) throws {
+        if let path {
+            try self.init(harfBuzz: HarfBuzzFace(path: path, index: index),
+                          freeType: FreeTypeFace(library: FreeTypeLibrary(), path: path, index: index),
+                          tables: file, file: (path, index), index: index, variations: variations)
+        } else {
+            let data = file.bytes.withUnsafeBytes { Data($0) }
+            try self.init(harfBuzz: HarfBuzzFace(data: data, index: index),
+                          freeType: FreeTypeFace(library: FreeTypeLibrary(), data: data, index: index),
+                          tables: file, file: nil, index: index, variations: variations)
+        }
+    }
+
+    private init(harfBuzz face: HarfBuzzFace, freeType: consuming FreeTypeFace, tables file: FontFile,
+                 file location: (path: String, index: Int)?, index: Int, variations: [String: Double]) throws {
+        let harfBuzz = try HarfBuzzFont(face: face, variations: variations.mapValues { Float($0) })
         if !variations.isEmpty, freeType.isVariable {
             try freeType.setVariation(variations)
         }
+        let places = Dictionary(variations.map { (FontFile.tag($0.key), $0.value) }) { $1 }
+        guard let tables = FontTables(file: file, face: index, variations: places, letterHeight: { letter in
+            harfBuzz.glyph(for: letter).flatMap { Self.outline(of: $0, in: freeType) }.flatMap {
+                Font.elements($0, scale: 1).bounds?.top
+            } ?? 0
+        }) else { throw SfntError.missingTable }
+        self.tables = tables
+        self.harfBuzz = harfBuzz
         unitsPerEm = face.unitsPerEm
         ascent = freeType.designAscender
         descent = -freeType.designDescender
         leading = max(0, freeType.designLineHeight - freeType.designAscender + freeType.designDescender)
-        self.file = file
+        self.file = location
         self.variations = variations
         familyName = freeType.familyName
         styleName = freeType.styleName
@@ -89,7 +122,11 @@ public final class FontFace: Sendable {
     }
 
     /// A glyph's outline in font units, y up, or `nil` for a glyph that has none, such as an image.
-    func outline(of glyph: UInt32) -> GlyphOutline? {
+    func outline(of glyph: UInt32) -> FreeTypeSwift.GlyphOutline? {
+        Self.outline(of: glyph, in: freeType)
+    }
+
+    private static func outline(of glyph: UInt32, in freeType: borrowing FreeTypeFace) -> FreeTypeSwift.GlyphOutline? {
         (try? freeType.glyph(at: glyph, flags: [.noScale, .noHinting]))?.outline
     }
 }

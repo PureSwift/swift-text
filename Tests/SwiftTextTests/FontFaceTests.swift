@@ -1,0 +1,104 @@
+#if Shaping
+import Foundation
+import SwiftTextFont
+import Testing
+@testable import SwiftText
+#if canImport(CoreText)
+import CoreText
+#endif
+
+/// What a face says of its glyphs.
+@Suite struct FontFaceTests {
+
+    static let inter = Fixtures.face(Fixtures.inter)
+
+    @Test func fileThatWasReadBefore() throws {
+        let path = Fixtures.path(Fixtures.inter)
+        let file = try #require(FontFile(path: path)), glyph = try #require(Self.inter.glyph(for: "g"))
+        for face in [try FontFace(file: file, path: path), try FontFace(file: file, path: nil)] {
+            #expect(face.familyName == "Inter" && face.tables.family == "Inter" && face.unitsPerEm == face.tables.unitsPerEm)
+            #expect(face.glyph(for: "g") == glyph && face.bounds(of: glyph) == Self.inter.bounds(of: glyph))
+        }
+        #expect(throws: (any Error).self) { try FontFace(data: Data("not a font".utf8)) }
+        #expect(FontFile(path: path + ".none") == nil && FontFile(data: Data()) == nil)
+    }
+
+    @Test func characters() throws {
+        let characters = Self.inter.characters
+        #expect(characters.contains { $0.contains(0x41) } && !characters.contains { $0.contains(0x4E00) })
+        #expect(zip(characters, characters.dropFirst()).allSatisfy { $0.upperBound + 1 < $1.lowerBound })
+        for value in characters.joined() { #expect(Self.inter.glyph(for: try #require(Unicode.Scalar(value))) != nil) }
+    }
+
+    @Test func names() throws {
+        let count = UInt32(Self.inter.tables.glyphCount)
+        for name in [Fixtures.inter, Fixtures.arabic, Fixtures.thai] {
+            let face = Fixtures.face(name), glyph = UInt32(face.tables.glyphCount - 1), found = try #require(face.name(of: glyph))
+            #expect(face.glyph(named: found) != nil, "\(found)")
+            #expect(face.name(of: glyph + 1) == nil)
+        }
+        #expect(Self.inter.glyph(named: "nothing has this name") == nil && Self.inter.glyph(named: "gid\(count)") == nil)
+        #expect(Self.inter.name(of: 0) == ".notdef" && !Self.inter.isNumberedByCollection)
+    }
+
+    @Test func measures() throws {
+        let glyph = try #require(Self.inter.glyph(for: "A")), space = try #require(Self.inter.glyph(for: " "))
+        let units = Double(Self.inter.unitsPerEm), box = try #require(Self.inter.bounds(of: glyph)), all = try #require(Self.inter.boundingBox)
+        #expect(Self.inter.advance(of: glyph) == Font(face: Self.inter, size: units).advance(of: glyph) && Self.inter.advance(of: 0xFFFF) == 0)
+        #expect(box.bottom == 0 && abs(box.top - Self.inter.tables.metrics.capHeight) <= 1 && box.width < Self.inter.advance(of: glyph))
+        #expect(all.left <= box.left && all.top >= box.top)
+        #expect(Self.inter.bounds(of: space) == nil && Self.inter.bounds(of: 0xFFFF) == nil && Self.inter.colors == nil)
+    }
+
+    /// A TrueType font without tables for vertical text has its own height, and an empty glyph its width.
+    @Test func verticalPlaces() throws {
+        let glyph = try #require(Self.inter.glyph(for: "A")), space = try #require(Self.inter.glyph(for: " "))
+        let heights = Self.inter.tables.typographicHeights, place = Self.inter.verticalPlace(of: glyph)
+        #expect(place.advance == Double(heights.ascent + heights.descent) && place.origin.y == -Double(heights.ascent))
+        #expect(place.origin.x == -(Self.inter.advance(of: glyph) / 2).rounded(.down))
+        #expect(Self.inter.verticalPlace(of: space) == .init(advance: Self.inter.advance(of: space), origin: Point(x: 0, y: 0)))
+        #expect(Self.inter.verticalHeights.half == (try #require(Self.inter.boundingBox).width / 2).rounded(.down) && Self.inter.verticalHeights.gap == 0)
+    }
+
+#if canImport(CoreText)
+    /// Fonts of a Mac: with TrueType and PostScript outlines, with names of glyphs and without, and for vertical text.
+    static let files = ["/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/Times.ttc", "/System/Library/Fonts/Menlo.ttc",
+                        "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", "/System/Library/Fonts/STHeiti Light.ttc",
+                        "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Skia.ttf"]
+        .filter(FileManager.default.fileExists)
+
+    @Test(arguments: files) func agreesWithCoreText(path: String) throws {
+        let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL) as? [CTFontDescriptor] ?? []
+        let file = try #require(FontFile(path: path))
+        let faces = try (0 ..< file.faceCount).map { try FontFace(file: file, path: path, index: $0) }
+        for face in faces {
+            let name = try #require(face.tables.postScriptName)
+            guard let descriptor = descriptors.first(where: { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String == name }) else { continue }
+            let font = CTFontCreateWithFontDescriptor(descriptor, Double(face.unitsPerEm), nil)
+            for letter in ["A", "g", "é", " ", "fi", "漢", "ー"].compactMap(\.unicodeScalars.first) {
+                guard let glyph = face.glyph(for: letter) else { continue }
+                var id = CGGlyph(glyph), advance = CGSize.zero, moved = CGSize.zero
+                let theirs = CTFontCopyNameForGlyph(font, id) as String?
+                #expect(face.name(of: glyph) == theirs, "\(name) \(letter)")
+                if let theirs { #expect(face.glyph(named: theirs) == UInt32(CTFontGetGlyphWithName(font, theirs as CFString)), "\(name) \(letter)") }
+
+                let box = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &id, nil, 1)
+                if let own = face.bounds(of: glyph) {
+                    #expect(max(abs(own.left - box.minX), abs(own.right - box.maxX), abs(own.bottom - box.minY), abs(own.top - box.maxY)) < 1, "\(name) \(letter) \(own) \(box)")
+                } else {
+                    #expect(box.width == 0 || box.height == 0, "\(name) \(letter)")
+                }
+                // An empty glyph of a face with axes is where it was observed on macOS 27.0.1. On 26 it isn't moved, and
+                // goes down by another amount.
+                if face.bounds(of: glyph) == nil, !face.tables.axes.isEmpty, ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 { continue }
+                CTFontGetAdvancesForGlyphs(font, .vertical, &id, &advance, 1)
+                CTFontGetVerticalTranslationsForGlyphs(font, &id, &moved, 1)
+                let place = face.verticalPlace(of: glyph)
+                #expect(abs(place.advance - advance.width) < 1 && abs(place.origin.x - moved.width) < 1 && abs(place.origin.y - moved.height) < 1,
+                        "\(name) \(letter) \(place) \(advance) \(moved)")
+            }
+        }
+    }
+#endif
+}
+#endif

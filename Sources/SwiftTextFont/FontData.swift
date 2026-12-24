@@ -1,14 +1,19 @@
 /// A font file's bytes, in an array or in memory that something else keeps, such as a mapped file.
 public struct FontData: Sendable {
 
-    private enum Storage: @unchecked Sendable {
-        case array([UInt8])
-        case memory(UnsafeRawBufferPointer, owner: any AnyObject & Sendable)
+    /// The bytes, unless they are in ``memory``.
+    private let array: [UInt8]
+
+    /// Memory that ``owner`` keeps. The two aren't an enum's, which would mark the owner's address so that leak
+    /// checkers don't find it.
+    private nonisolated(unsafe) let memory: UnsafeRawBufferPointer?
+    private let owner: (any AnyObject & Sendable)?
+
+    public init(_ bytes: [UInt8]) {
+        array = bytes
+        memory = nil
+        owner = nil
     }
-
-    private let storage: Storage
-
-    public init(_ bytes: [UInt8]) { storage = .array(bytes) }
 
     /// Uses memory without copying it.
     ///
@@ -16,36 +21,30 @@ public struct FontData: Sendable {
     ///   - memory: The bytes, which must stay as they are for as long as `owner` lives.
     ///   - owner: What keeps the memory; it is kept as long as this is.
     public init(unsafeMemory memory: UnsafeRawBufferPointer, owner: any AnyObject & Sendable) {
-        storage = .memory(memory, owner: owner)
+        array = []
+        self.memory = memory
+        self.owner = owner
     }
 
-    public var count: Int {
-        switch storage {
-        case .array(let bytes): bytes.count
-        case .memory(let bytes, _): bytes.count
-        }
-    }
+    public var count: Int { memory?.count ?? array.count }
 
     /// Some bytes as one big-endian number; they must all be there.
     func number(_ offset: Int, _ count: Int) -> UInt32 {
         precondition(offset >= 0 && count <= 4 && offset <= self.count - count, "The offset is outside the font")
         var value: UInt32 = 0
-        switch storage {
-        case .array(let bytes):
-            for index in offset ..< offset + count { value = value << 8 | UInt32(bytes[index]) }
-        case .memory(let bytes, let owner):
+        if let memory {
             withExtendedLifetime(owner) {
-                for index in offset ..< offset + count { value = value << 8 | UInt32(bytes[index]) }
+                for index in offset ..< offset + count { value = value << 8 | UInt32(memory[index]) }
             }
+        } else {
+            for index in offset ..< offset + count { value = value << 8 | UInt32(array[index]) }
         }
         return value
     }
 
     func withUnsafeBytes<Result>(_ range: Range<Int>, _ body: (UnsafeRawBufferPointer) throws -> Result) rethrows -> Result {
-        switch storage {
-        case .array(let bytes): try bytes.withUnsafeBytes { try body(UnsafeRawBufferPointer(rebasing: $0[range])) }
-        case .memory(let bytes, let owner): try withExtendedLifetime(owner) { try body(UnsafeRawBufferPointer(rebasing: bytes[range])) }
-        }
+        guard let memory else { return try array.withUnsafeBytes { try body(UnsafeRawBufferPointer(rebasing: $0[range])) } }
+        return try withExtendedLifetime(owner) { try body(UnsafeRawBufferPointer(rebasing: memory[range])) }
     }
 }
 

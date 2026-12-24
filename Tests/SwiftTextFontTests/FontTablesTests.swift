@@ -71,11 +71,27 @@ import CoreText
     }
 
     @Test func heights() throws {
-        let tables = try #require(FontTables(file: file(), letterHeight: { $0 == "H" ? 700 : 500 }))
+        let tables = try #require(FontTables(file: file(), letterHeight: { $0 == "H" || $0 == "O" ? 700 : 500 }))
         #expect(tables.unitsPerEm == 1000 && tables.glyphCount == 7)
         #expect(tables.metrics.ascent == 800 && tables.metrics.descent == 200 && tables.metrics.lineGap == 90)
         #expect(tables.metrics.capHeight == 700 && tables.metrics.xHeight == 500 && tables.typographicHeights == (800, 200))
         #expect(tables.postScriptName == nil && tables.axes.isEmpty && !tables.isVaried && tables.italicAngle == 0 && tables.underline == nil)
+    }
+
+    /// Between a flat letter's height and a round one's, in whole units, unless the font has only one of them or says how tall they are.
+    @Test func heightsOfLetters() throws {
+        let heights: [Unicode.Scalar: Double] = ["H": 1339, "O": 1376.4, "x": 1034, "o": 1038.8]
+        func metrics(_ file: FontFile, without letter: Unicode.Scalar? = nil) throws -> FontTables.Metrics {
+            try #require(FontTables(file: file, letterHeight: { $0 == letter ? 0 : heights[$0] ?? 0 })).metrics
+        }
+        let plain = try metrics(file())
+        #expect(plain.capHeight == 1357 && plain.xHeight == 1036)
+        #expect(try metrics(file(), without: "O").capHeight == 1339)
+        #expect(try #require(FontTables(file: file())).metrics.capHeight == 0)
+        var table = [UInt8](repeating: 0, count: 96)
+        (table[87], table[89]) = (50, 70)
+        let told = try metrics(file(["OS/2": table]))
+        #expect(told.capHeight == 70 && told.xHeight == 50)
     }
 
     /// Two sizes: letters are 100 units further apart at 10 points, and 3 closer at 20.

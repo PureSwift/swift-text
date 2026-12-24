@@ -128,6 +128,21 @@ let colors = ColorGlyphs(glyphCount: tables.glyphCount) { tables.table($0) }
 colors?.picture(12, pixelsPerEm: 40)                      // or layers(_:), for a glyph of several colors
 ```
 
+### Finding fonts
+
+The `SwiftTextCatalog` module lists the machine's fonts, which FontConfig finds, and those a program registers, and finds them by name, family and traits:
+
+```swift
+import SwiftTextCatalog
+
+let catalog = FontCatalog.standard
+try catalog.register(path: "Fonts/Inter.ttf")
+let bold = catalog.face(ofFamily: "Inter", like: FontTraits(), setting: .bold, in: .bold)!
+let face = FontLibrary.shared.face(at: bold.location)!    // a FontFace, opened once
+```
+
+What a system says of its fonts that their files don't can be given as `FontCatalogRules`.
+
 ### What it does with a text
 
 1. Finds the direction of each paragraph and character, following [Annex 9](https://www.unicode.org/reports/tr9/) of Unicode, and splits the text where it changes.

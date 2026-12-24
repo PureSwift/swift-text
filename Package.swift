@@ -18,6 +18,10 @@ let package = Package(
             targets: ["SwiftText"]
         ),
         .library(
+            name: "SwiftTextCatalog",
+            targets: ["SwiftTextCatalog"]
+        ),
+        .library(
             name: "SwiftTextFont",
             targets: ["SwiftTextFont"]
         ),
@@ -46,12 +50,25 @@ let package = Package(
                 .product(name: "FontConfig", package: "FontConfig", condition: .when(traits: ["Shaping"])),
             ]
         ),
+        // The fonts of a machine and those a program registers, found by name and traits.
+        .target(
+            name: "SwiftTextCatalog",
+            dependencies: [
+                "SwiftText",
+                "SwiftTextFont",
+                .product(name: "FontConfig", package: "FontConfig", condition: .when(traits: ["Shaping"])),
+            ]
+        ),
         // Pure Swift: reads the tables, character map and outlines of a TrueType or OpenType file.
         .target(
             name: "SwiftTextFont",
             dependencies: [
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
             ]
+        ),
+        .testTarget(
+            name: "SwiftTextCatalogTests",
+            dependencies: ["SwiftTextCatalog"]
         ),
         .testTarget(
             name: "SwiftTextFontTests",

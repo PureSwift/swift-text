@@ -40,6 +40,7 @@ let package = Package(
         .target(
             name: "SwiftText",
             dependencies: [
+                "SwiftTextFont",
                 .product(name: "HarfBuzzSwift", package: "swift-harfbuzz", condition: .when(traits: ["Shaping"])),
                 .product(name: "FreeTypeSwift", package: "swift-freetype", condition: .when(traits: ["Shaping"])),
                 .product(name: "FontConfig", package: "FontConfig", condition: .when(traits: ["Shaping"])),

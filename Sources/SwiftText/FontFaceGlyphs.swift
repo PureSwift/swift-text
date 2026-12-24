@@ -122,7 +122,7 @@ extension FontFace {
 
     /// How far a glyph moves the pen, in units; 0 for one the face hasn't.
     public func advance(of glyph: UInt32) -> Double {
-        has(glyph) ? Double(harfBuzz.horizontalAdvance(of: glyph)) : 0
+        has(glyph) ? horizontalAdvance(of: glyph) : 0
     }
 
     /// The box around what a glyph draws, in units from its origin; `nil` for one that draws nothing.

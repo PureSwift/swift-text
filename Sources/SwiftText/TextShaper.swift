@@ -77,6 +77,8 @@ public final class TextShaper: Sendable {
 
     private let fallback: any FontFallback
     private let cache: Locked<ShapingCache>
+    /// The fonts that stand in for others, by what they were before ``fallback`` adjusted them.
+    private let adjusted = Locked([Font: Font]())
 
     /// - Parameters:
     ///   - fallback: Finds fonts for characters a text's own font lacks.
@@ -108,25 +110,39 @@ public final class TextShaper: Sendable {
         var items: [Item] = []
         let scripts = ScriptItemizer.runs(in: text.units)
         var number = 0
+        // Where characters of one scalar went that a font lacks, as most text has few of them many times. It is kept
+        // while the font and the language stay.
+        var own: FontFace?, language: String?, others: [Unicode.Scalar: FontFace] = [:]
         for run in text.runs {
             // Characters are found within a style, so one whose parts differ in style is split.
             var index = run.range.lowerBound
             // The item being put together; its face is nil before the first.
             var start = index, face: FontFace?, script = ScriptItemizer.common, level: UInt8 = 0
+            if run.style.font.face != own || run.style.language != language {
+                (own, language, others) = (run.style.font.face, run.style.language, [:])
+            }
+            func find(_ scalar: Unicode.Scalar?, _ character: () -> Character) -> FontFace {
+                guard let scalar else { return self.face(for: character(), in: run.style) }
+                if !scalar.needsGlyph || run.style.font.face.glyph(for: scalar) != nil { return run.style.font.face }
+                if let known = others[scalar] { return known }
+                let found = self.face(for: character(), in: run.style)
+                others[scalar] = found
+                return found
+            }
             func finish() {
                 guard let face else { return }
                 items.append(Item(range: start ..< index, style: run.style, face: face, script: script, level: level))
             }
-            for character in String(decoding: text.units[run.range], as: UTF16.self) {
+            forEachCharacter(in: text.units, run.range) { range, scalar, character in
                 while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
                 let nextScript = number < scripts.count ? scripts[number].script : ScriptItemizer.common
-                let nextFace = self.face(for: character, in: run.style)
+                let nextFace = find(scalar, character)
                 let nextLevel = directions.levels[index]
                 if nextFace != face || nextScript != script || nextLevel != level {
                     finish()
                     (start, face, script, level) = (index, nextFace, nextScript, nextLevel)
                 }
-                index += character.utf16.count
+                index = range.upperBound
             }
             finish()
         }
@@ -146,8 +162,20 @@ public final class TextShaper: Sendable {
 
     /// The font of a face that text in a font is drawn in.
     private func font(_ face: FontFace, for font: Font) -> Font {
-        face == font.face ? font : fallback.adjusted(Font(face: face, size: font.size, matrix: font.matrix))
+        if face == font.face { return font }
+        let other = Font(face: face, size: font.size, matrix: font.matrix)
+        if let known = adjusted.withLock({ $0[other] }) { return known }
+        // Asked for outside the lock, as shaping is.
+        let found = fallback.adjusted(other)
+        adjusted.withLock { known in
+            if known.count >= Self.adjustedLimit { known = [:] }
+            known[other] = found
+        }
+        return found
     }
+
+    /// How many fonts that stand in for others to keep.
+    private static let adjustedLimit = 256
 
     /// The font that draws a character that another lacks; `nil` if there is none.
     func font(for character: Character, insteadOf font: Font, language: String?) -> Font? {

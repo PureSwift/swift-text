@@ -107,6 +107,12 @@ import CoreText
         #expect(Self.isNear(line.justified(width: line.width + 10).width, line.width + 10))
     }
 
+    @Test func mirroredLine() throws {
+        let line = Self.line("ab"), mirrored = Self.line("ab") { $0.font.matrix = FontMatrix(a: -1) }
+        let bounds = try #require(mirrored.bounds())
+        #expect(line.width > 0 && mirrored.width == -line.width && bounds.left == 0 && bounds.right == -line.width)
+    }
+
     @Test func rubyInALine() throws {
         let small = Self.line("abcdefghijkl") { $0.font.size = 10 }
         let text = Self.text(("one ", "two", " three")) { $0.ruby = Ruby(alignment: .center, texts: [.before: small]) }, line = text.line()
@@ -166,6 +172,10 @@ import CoreText
 
     static let changes = [
         Change(testDescription: "kerning", attributes: { $0.kerning = 3 }, native: { [kCTKernAttributeName: 3] }),
+        Change(testDescription: "less kerning than there is room", attributes: { $0.kerning = -13 }, native: { [kCTKernAttributeName: -13] }),
+        Change(testDescription: "less tracking than there is room", attributes: { $0.tracking = -30 }, native: { [kCTTrackingAttributeName: -30] }),
+        Change(testDescription: "vertical, with less kerning than there is room", attributes: { ($0.isVertical, $0.kerning) = (true, -30) },
+               native: { [kCTVerticalFormsAttributeName: true, kCTKernAttributeName: -30] }),
         Change(testDescription: "tracking", attributes: { $0.tracking = 3 }, native: { [kCTTrackingAttributeName: 3] }),
         Change(testDescription: "no tracking or kerning", attributes: { ($0.tracking, $0.kerning) = (0, 0) },
                native: { [kCTTrackingAttributeName: 0, kCTKernAttributeName: 0] }),
@@ -198,6 +208,34 @@ import CoreText
         }, 0)
         #expect(ours.glyphs.map(\.id) == theirs.glyphs.map(\.id))
         #expect(zip(ours.glyphs, theirs.glyphs).allSatisfy { $0.index == $1.index && abs($0.x - $1.x) < 2 }, "\(ours.glyphs)\n\(theirs.glyphs)")
+    }
+
+    /// Lines in fonts that are mirrored, on their side, slanted or turned, with the font's kerning, none, and some added.
+    @Test(arguments: [FontMatrix(a: -1), FontMatrix(a: -2), FontMatrix(a: 0), FontMatrix(a: 0, b: 1, c: -1, d: 0), FontMatrix(c: 0.3),
+                      FontMatrix(a: 0.8, b: 0.6, c: -0.6, d: 0.8), FontMatrix(a: -2, c: 0.3)],
+          [nil, 0, 3, -3, 20, -30] as [Double?])
+    func matricesAsCoreText(_ matrix: FontMatrix, _ kerning: Double?) {
+        let isFlat = matrix.a * matrix.d == matrix.b * matrix.c
+        for string in ["AVAV", "HI a", "To, Yo."] {
+            let count = string.utf16.count
+            var transform = CGAffineTransform(a: matrix.a, b: matrix.b, c: matrix.c, d: matrix.d, tx: 0, ty: 0)
+            let font = CTFontCreateCopyWithAttributes(CoreTextLine.font(Fixtures.inter, size: 20), 20, &transform, nil)
+            var native = [kCTFontAttributeName: font] as [CFString: Any]
+            native[kCTKernAttributeName] = kerning
+            let theirs = Self.measure(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary)), count)
+            let ours = Self.measure(Self.line(string) {
+                $0.font = Font(face: Self.font.face, size: 20, matrix: matrix)
+                $0.kerning = kerning
+            }, count)
+            #expect(ours.glyphs.count == theirs.glyphs.count && zip(ours.glyphs, theirs.glyphs).allSatisfy {
+                // Core Text gives places before the matrix, which one that leaves no width can't be undone for.
+                $0.id == $1.id && $0.index == $1.index && (isFlat || abs($0.x - $1.x) < 0.02 && abs($0.y - $1.y) < 0.02)
+            }, "\(string)\n\(ours.glyphs)\n\(theirs.glyphs)")
+            #expect(abs(ours.numbers[0] - theirs.numbers[0]) < 0.02, "\(string) \(ours.numbers[0]) \(theirs.numbers[0])")
+            // In lines that go to the left, or nowhere, Core Text's carets go back and forth.
+            #expect(matrix.a <= 0 || zip(ours.numbers.dropFirst(12), theirs.numbers.dropFirst(12)).allSatisfy { abs($0 - $1) < 0.02 },
+                    "\(string) carets\n\(ours.numbers.dropFirst(12))\n\(theirs.numbers.dropFirst(12))")
+        }
     }
 
     @Test(arguments: changes, ["ab  ", "AVAV", "Hello, world.", "office AV"])

@@ -216,8 +216,17 @@ public final class AttributedText: Sendable {
         if attributes.isVertical { return vertical(run, shaper, units) }
         let font = attributes.font, own = font.addedTracking
         guard own != 0 || font.tracksFallbacks || units[run.range].contains(where: mayBePicture) else { return [run] }
-        var fallbacks: [FontFace: Double] = [:]
+        var fallbacks: [FontFace: Double] = [:], known: [Unicode.Scalar: Double] = [:]
         func tracking(_ character: Character) -> Double {
+            // The same characters come again and again.
+            let scalars = character.unicodeScalars
+            guard let scalar = scalars.first, scalars.index(after: scalars.startIndex) == scalars.endIndex else { return find(character) }
+            if let known = known[scalar] { return known }
+            let found = find(character)
+            known[scalar] = found
+            return found
+        }
+        func find(_ character: Character) -> Double {
             guard character.unicodeScalars.contains(where: shows) else { return 0 }
             if font.face.covers(character) { return own }
             guard font.tracksFallbacks || character.utf16.contains(where: mayBePicture),

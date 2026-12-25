@@ -82,7 +82,14 @@ public struct TextStyle: Hashable, Sendable {
 
     /// Points added after each character. `0` turns the font's own kerning off, and `nil`, like any
     /// other amount, leaves it on.
+    ///
+    /// Kerning below 0 brings characters together until they take no room, as in Core Text, but doesn't put one before
+    /// another. Observed on macOS 27.0.1 with kerning of -13 and -30 at 20 points.
     public var kerning: Double?
+
+    /// Whether ``kerning`` leaves no character with less than no room. It isn't so where that is a font's own tracking,
+    /// which is part of its advances.
+    var stopsAtZero = true
 
     /// The room each character takes instead of being drawn, as for a picture set in text.
     public var box: Box?

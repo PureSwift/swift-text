@@ -68,11 +68,7 @@ public final class Typesetter: Sendable {
 
         let count = text.units.count
         var starts = [Bool](repeating: false, count: count + 1)
-        var index = 0
-        for character in String(decoding: text.units, as: UTF16.self) {
-            starts[index] = true
-            index += character.utf16.count
-        }
+        forEachCharacter(in: text.units, 0 ..< count) { range, _, _ in starts[range.lowerBound] = true }
         starts[count] = true
         startsCharacter = starts
 

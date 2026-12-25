@@ -240,7 +240,7 @@ public struct Line: Sendable {
     }
 
     private func kerning(atEndOf run: GlyphRun) -> Double {
-        guard let kerning = run.style.kerning, run.style.box == nil, let glyph = run.glyphs.last, !isControl(glyph.stringIndex) else {
+        guard run.style.kerning != nil, run.style.box == nil, let glyph = run.glyphs.last, !isControl(glyph.stringIndex) else {
             return 0
         }
         // As between characters, not after a letter with marks.
@@ -250,7 +250,7 @@ public struct Line: Sendable {
             let next = characters.partitioningIndex { $0 > first }
             if next == characters.count || characters[next] > last { return 0 }
         }
-        return kerning
+        return glyph.addedRoom
     }
 
     private func isControl(_ index: Int) -> Bool {

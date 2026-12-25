@@ -168,7 +168,8 @@ public final class TextLine: Sendable {
             left += isRightToLeft ? end : start
             right -= isRightToLeft ? start : end
         }
-        return GlyphBounds(left: left, bottom: -metrics.descent - metrics.leading, right: max(left, right), top: metrics.ascent)
+        // A line that goes to the left, in a font that is mirrored, ends left of its start.
+        return GlyphBounds(left: left, bottom: -metrics.descent - metrics.leading, right: width < 0 ? right : max(left, right), top: metrics.ascent)
     }
 
     private func width(of characters: Set<Int>) -> Double {

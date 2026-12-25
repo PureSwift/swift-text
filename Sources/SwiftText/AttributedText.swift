@@ -333,33 +333,44 @@ public final class AttributedText: Sendable {
     ///
     /// - Parameter offset: How far the line starts from where its tab stops are measured.
     public func lineBreak(from start: Int, width: Double, offset: Double = 0, anywhere: Bool = false) -> Int {
+        lineBreak(from: start, width: width, offset: offset, anywhere: anywhere, isPlain: false)
+    }
+
+    /// - Parameter isPlain: Whether the text with ruby that the line starts inside of is as text without.
+    private func lineBreak(from start: Int, width: Double, offset: Double, anywhere: Bool, isPlain: Bool) -> Int {
         guard start < count else { return start }
         func end(_ width: Double) -> Int {
             anywhere ? typesetter.clusterBreak(from: start, width: width, offset: offset)
                 : typesetter.lineBreak(from: start, width: width, offset: offset)
         }
         guard !rubies.isEmpty, let first = piece(at: start) else { return end(width) }
-        let isInside = range(ofPiece: first).lowerBound < start
+        let firstRange = range(ofPiece: first)
         var width = width
-        if let own = rubies[first] {
+        if !isPlain, let own = rubies[first] {
             let room = own.room.width(characters: own.characters)
-            if isInside {
-                // The rest of a text with ruby has none, and not its room.
+            if firstRange.lowerBound < start {
+                // The rest of a text with ruby has none. As in Core Text, it is broken as any text where the ruby was wider than the text,
+                // and is else kept together, and as wide as all of it. Observed on macOS 27.0.1 with 14 texts, from each of their
+                // characters, at widths half a point apart.
                 if room != 0 {
-                    let rest = text(for: start ..< count)
-                    if rest !== self { return rest.lineBreak(from: start, width: width, offset: offset, anywhere: anywhere) }
+                    return text(for: start ..< count).lineBreak(from: start, width: width, offset: offset, anywhere: anywhere, isPlain: true)
                 }
+                width -= typesetter.line(firstRange, offset: offset).width - typesetter.line(start ..< firstRange.upperBound, offset: offset).width
             } else if let other = rubyRoom(of: first, hasPrevious: false, hasNext: hasNext(first)) {
                 // Ruby has other room at the line's start, but its end isn't known yet.
                 width -= other.width(characters: own.characters) - room
             }
         }
-        // Text with ruby isn't broken unless it is wider than the line, and then after its first character. Observed
-        // in Core Text on macOS 27.0.1 at 20 widths.
+        // Text with ruby isn't broken unless it is wider than the line, and then after its first character, or where a line may end before
+        // what follows it can't start one. Observed in Core Text on macOS 27.0.1 with the same texts.
         let found = end(width)
-        guard let cut = rubies.keys.first(where: { range(ofPiece: $0).lowerBound < found && found < range(ofPiece: $0).upperBound }) else { return found }
-        let cutStart = range(ofPiece: cut).lowerBound
-        return cutStart > start ? cutStart : typesetter.clusterBreak(from: start, width: 0, offset: offset)
+        guard let cut = rubies.keys.first(where: { number in
+            let range = range(ofPiece: number)
+            return range.lowerBound < found && found < range.upperBound && !(isPlain && number == first)
+        }) else { return found }
+        let cutRange = range(ofPiece: cut)
+        if !anywhere, typesetter.clusterBreak(from: start, width: width, offset: offset) >= cutRange.upperBound { return found }
+        return cutRange.lowerBound > start ? cutRange.lowerBound : end(0)
     }
 
     /// The text as it is shaped for one of its lines.

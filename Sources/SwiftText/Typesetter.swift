@@ -376,7 +376,7 @@ public final class Typesetter: Sendable {
             let glyphs = run.glyphs.map { glyph in
                 let index = left.lowerBound + glyph.stringIndex - (token?.range.lowerBound ?? 0)
                 return Glyph(id: glyph.id, stringIndex: max(left.lowerBound, min(index, left.upperBound - 1)),
-                             advance: glyph.advance, offset: glyph.offset, isUnsafeToBreak: false)
+                             advance: glyph.advance, offset: glyph.offset, isUnsafeToBreak: false, addedRoom: glyph.addedRoom)
             }
             return LinePart(run: GlyphRun(range: left, style: run.style, font: run.font, script: run.script, level: level,
                                           glyphs: glyphs), isToken: true)
@@ -427,13 +427,13 @@ public final class Typesetter: Sendable {
                 let index = glyphs[position].stringIndex
                 guard index >= start, index < content else { continue }
                 if isSpace(index) {
-                    spaces.append((number, position, run.font.layoutSize))
+                    spaces.append((number, position, abs(run.font.layoutSize)))
                 } else if position + 1 < glyphs.count, !Self.joiningScripts.contains(run.script) {
                     // Between this and the glyph right of it, if that is another character's.
                     let next = glyphs[position + 1].stringIndex
                     let later = max(index, next)
                     if next != index, next < content, !isSpace(next), (min(index, next) + 1 ... later).contains(where: { startsCharacter[$0] }) {
-                        letters.append((number, position, run.font.layoutSize))
+                        letters.append((number, position, abs(run.font.layoutSize)))
                     }
                 }
             }

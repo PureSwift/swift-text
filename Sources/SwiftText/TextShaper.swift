@@ -64,6 +64,9 @@ public struct Glyph: Hashable, Sendable {
 
     /// Whether shaping the text on each side of a break here would give other glyphs or kerning.
     public let isUnsafeToBreak: Bool
+
+    /// How much of its advance is its style's kerning.
+    var addedRoom = 0.0
 }
 
 /// Turns text into glyphs.
@@ -183,20 +186,30 @@ public final class TextShaper: Sendable {
             cache.withLock { $0[key] = shaped }
         }
         let font = font(item.face, for: item.style.font)
-        let scale = font.scale
+        let scale = font.scale, slant = font.kerningSlant
+        // The shaper adds a font's tracking to advances too, which isn't kerning.
+        let tracking = slant == 0 ? 0 : font.shapedTracking
         var glyphs = shaped.glyphs.map { glyph in
-            Glyph(id: glyph.glyph,
-                  stringIndex: context.lowerBound + glyph.cluster,
-                  advance: Double(glyph.xAdvance) * scale,
-                  offset: Point(x: Double(glyph.xOffset) * scale, y: Double(glyph.yOffset) * scale),
-                  isUnsafeToBreak: glyph.isUnsafeToBreak)
+            var advance = Double(glyph.xAdvance) * scale, x = Double(glyph.xOffset) * scale
+            // Marks take no room, and aren't kerned.
+            if slant != 0, glyph.xAdvance != 0 {
+                advance += (Double(glyph.xAdvance) - item.face.horizontalAdvance(of: glyph.glyph) - tracking) * slant
+                // A letter that is moved only along the line has a part of the kerning before it.
+                if glyph.yOffset == 0 { x += Double(glyph.xOffset) * slant }
+            }
+            return Glyph(id: glyph.glyph, stringIndex: context.lowerBound + glyph.cluster, advance: advance,
+                         offset: Point(x: x, y: Double(glyph.yOffset) * scale), isUnsafeToBreak: glyph.isUnsafeToBreak)
         }
-        if let kerning = item.style.kerning, kerning != 0 { Self.add(kerning, to: &glyphs, of: text.units, in: item.range) }
+        if let kerning = item.style.kerning, kerning != 0 {
+            Self.add(kerning, to: &glyphs, of: text.units, in: item.range, stopsAtZero: item.style.stopsAtZero)
+        }
         return GlyphRun(range: item.range, style: item.style, font: font, script: item.script, level: item.level, glyphs: glyphs)
     }
 
     /// Adds room at the right of each user-perceived character, but for tabs, which go to their stops.
-    private static func add(_ kerning: Double, to glyphs: inout [Glyph], of units: [UInt16], in range: Range<Int>) {
+    ///
+    /// - Parameter stopsAtZero: Whether none takes less than no room then.
+    private static func add(_ kerning: Double, to glyphs: inout [Glyph], of units: [UInt16], in range: Range<Int>, stopsAtZero: Bool) {
         // The number of the character each unit is in.
         var characters: [Int] = []
         for (number, character) in String(decoding: units[range], as: UTF16.self).enumerated() {
@@ -204,7 +217,10 @@ public final class TextShaper: Sendable {
         }
         func character(_ position: Int) -> Int { characters[glyphs[position].stringIndex - range.lowerBound] }
         for position in glyphs.indices where units[glyphs[position].stringIndex] != 0x09 {
-            if position + 1 == glyphs.count || character(position) != character(position + 1) { glyphs[position].advance += kerning }
+            guard position + 1 == glyphs.count || character(position) != character(position + 1) else { continue }
+            let natural = glyphs[position].advance, advance = stopsAtZero ? max(0, natural + kerning) : natural + kerning
+            glyphs[position].advance = advance
+            glyphs[position].addedRoom = advance - natural
         }
     }
 

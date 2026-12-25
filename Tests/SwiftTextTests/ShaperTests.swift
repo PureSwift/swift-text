@@ -24,6 +24,30 @@ import Testing
         #expect(try FontFace(data: data).glyph(for: "A") == a)
     }
 
+    /// Fonts are looked for once for a character that comes again, in runs that differ in something else too.
+    @Test func fallbacksAreAskedOnce() {
+        final class Counting: FontFallback {
+            let asked = Locked([Character: Int]()), adjusted = Locked(0)
+            func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace? {
+                asked.withLock { $0[character, default: 0] += 1 }
+                return Fixtures.face(Fixtures.hebrew)
+            }
+            func adjusted(_ font: Font) -> Font {
+                adjusted.withLock { $0 += 1 }
+                return font
+            }
+        }
+        let fallback = Counting(), shaper = TextShaper(fallback: fallback)
+        let style = TextStyle(font: Font(face: inter, size: 10))
+        var spaced = style
+        spaced.kerning = 2
+        let units = Array("a\u{5D0} b\u{5D0}\u{5D1} c\u{5D0}".utf16)
+        let text = StyledText(utf16: units, runs: [StyleRun(range: 0 ..< 4, style: style), StyleRun(range: 4 ..< units.count, style: spaced)])
+        let runs = shaper.shape(text)
+        #expect(runs.filter { $0.font.face != inter }.count == 3)
+        #expect(fallback.asked.withLock { $0 } == ["\u{5D0}": 1, "\u{5D1}": 1] && fallback.adjusted.withLock { $0 } == 1)
+    }
+
     @Test func runsCoverTheText() {
         let style = TextStyle(font: Font(face: inter, size: 10))
         // Unpaired surrogates too, which a UTF-16 string can hold.

@@ -6,6 +6,12 @@ public struct Line: Sendable {
     /// The part of the text it draws, in UTF-16 units.
     public let range: Range<Int>
 
+    /// Where the last caret is: the range's end, or sooner in a line with a token.
+    ///
+    /// QUIRK: It is sooner by the spaces that are left out before the token. Observed on macOS 27.0.1 in 324 lines that were cut; `AttributedTextTests`
+    /// pins it.
+    public let caretEnd: Int
+
     /// Its runs from left to right.
     public let runs: [PlacedRun]
 
@@ -22,9 +28,11 @@ public struct Line: Sendable {
     private let characters: [Int]
     private let units: [UInt16]
 
-    init(range: Range<Int>, runs: [PlacedRun], isRightToLeft: Bool, trailingWhitespaceWidth: Double, characters: [Int],
+    /// - Parameter omitted: How many units before its range's end the last caret is.
+    init(range: Range<Int>, omitted: Int = 0, runs: [PlacedRun], isRightToLeft: Bool, trailingWhitespaceWidth: Double, characters: [Int],
          units: [UInt16]) {
         self.range = range
+        caretEnd = range.upperBound - omitted
         self.runs = runs
         self.isRightToLeft = isRightToLeft
         self.trailingWhitespaceWidth = trailingWhitespaceWidth
@@ -66,6 +74,8 @@ public struct Line: Sendable {
         var isRightToLeft: Bool
         /// Whether it is the end of a ligature with no carets inside, where it has no room.
         var isInside = false
+        /// Where it would end without kerning, if that is elsewhere and text runs left to right.
+        var unkernedRight: Double?
 
         /// Where the character starts and ends, as it is read.
         var leading: Double { isRightToLeft ? right : left }
@@ -74,6 +84,7 @@ public struct Line: Sendable {
 
     /// The carets before each user-perceived character, and at the end.
     public var carets: [Caret] {
+        if goesLeft { return caretsToTheLeft }
         let cells = cells
         // The line's own ends, as if text in its direction came after it.
         let left = isRightToLeft ? -trailingWhitespaceWidth : 0
@@ -100,7 +111,8 @@ public struct Line: Sendable {
 
     /// Both sides of each user-perceived character, from the line's left end to its right.
     public var caretEdges: [CaretEdge] {
-        cellsByRun.flatMap { cells -> [CaretEdge] in
+        if goesLeft { return caretEdgesToTheLeft }
+        return cellsByRun.flatMap { cells -> [CaretEdge] in
             // A ligature with no carets inside has those of its two ends.
             let edges = cells.indices.map { position in
                 (cells[position], isEnd: position + 1 == cells.count || !cells[position + 1].isInside)
@@ -120,13 +132,25 @@ public struct Line: Sendable {
     /// QUIRK: It is at the line's start for text with no more of the line's glyphs from there on, such as the rest of what an ellipsis at the end
     /// stands for, or an accent at the end. Observed on macOS 27.0.1 in 435 lines that were cut; `AttributedTextTests` pins it.
     public func caret(at index: Int) -> Caret {
-        let carets = carets
-        if range.contains(index), !carets.dropLast().contains(where: { $0.index >= index }) { return Caret(index: index, primary: 0, secondary: 0) }
+        let carets = carets, index = min(index, caretEnd)
+        // Nor has a line whose last spaces were left out one after them.
+        let isPastGlyphs = index > (runs.map(\.run.range.upperBound).max() ?? index)
+        if isPastGlyphs || index >= range.lowerBound && index < caretEnd && !carets.dropLast().contains(where: { index ..< caretEnd ~= $0.index }) {
+            return Caret(index: index, primary: 0, secondary: 0)
+        }
+        // As at the end of any line, the last one is as far from its letter as without kerning.
+        if index == caretEnd, index < range.upperBound, let end = cells.last(where: { $0.range.upperBound == index })?.unkernedRight {
+            return Caret(index: index, primary: end, secondary: end)
+        }
         return carets.first { $0.index >= index } ?? carets[carets.count - 1]
     }
 
     /// The index in the text of the caret closest to a place in the line, as for a click there.
-    public func index(at x: Double) -> Int {
+    public func index(at x: Double) -> Int { min(place(at: x), caretEnd) }
+
+    private func place(at x: Double) -> Int {
+        // Such a line has no room for a place to be in: it is before all of it or after.
+        if goesLeft { return (x <= 0) == isRightToLeft ? range.upperBound : range.lowerBound }
         let cells = cells
         // Past either end of the line, the text's own end there.
         guard let left = cells.map(\.left).min(), x >= left else { return isRightToLeft ? range.upperBound : range.lowerBound }
@@ -147,6 +171,53 @@ public struct Line: Sendable {
         return cells[first].range.lowerBound
     }
 
+    // MARK: Lines that go to the left
+
+    /// Whether its glyphs follow each other to the left, as those of a mirrored font do.
+    var goesLeft: Bool {
+        width < 0 && runs.allSatisfy { placed in placed.run.glyphs.allSatisfy { placed.run.font.advance(of: $0.id) <= 0 } }
+    }
+
+    // QUIRK: In such a line a caret between two characters is where it would be if the glyphs were in the order of their places from the left, and each went
+    // from its place as far as it is wide: in the middle of where one ends and the next is. So carets go back and forth, and none is at the line's start.
+    // Observed on macOS 27.0.1 with eight strings in two fonts and four matrices; `AttributedTextTests` pins it.
+    /// Its characters from the left, with their own places, and with those of carets between them.
+    private var cellsFromTheLeft: [(own: Cell, shown: Cell)] {
+        let cells = cells.enumerated().sorted { ($0.element.left, $0.offset) < ($1.element.left, $1.offset) }.map(\.element)
+        var all = cells.map { (own: $0, shown: $0) }
+        for place in cells.indices.dropLast() {
+            let (end, next) = (cells[place].right, cells[place + 1].left)
+            // One that has no width ends where the next is.
+            let middle = end == cells[place].left ? next : (end + next) / 2
+            all[place].shown.right = middle
+            all[place + 1].shown.left = middle
+        }
+        return all
+    }
+
+    private var caretsToTheLeft: [Caret] {
+        let cells = cellsFromTheLeft.sorted { $0.own.range.lowerBound < $1.own.range.lowerBound }
+        guard let last = cells.last else { return [Caret(index: range.lowerBound, primary: 0, secondary: 0)] }
+        return cells.indices.map { place -> Caret in
+            let cell = cells[place], index = cell.own.range.lowerBound
+            // Between two directions there are two, at the characters' own sides.
+            guard place > 0, cells[place - 1].own.isRightToLeft != cell.own.isRightToLeft else {
+                return Caret(index: index, primary: cell.shown.leading, secondary: cell.shown.leading)
+            }
+            let before = cells[place - 1].own.trailing, after = cell.own.leading
+            return Caret(index: index, primary: isRightToLeft ? after : before, secondary: isRightToLeft ? before : after)
+        } + [Caret(index: range.upperBound, primary: last.shown.trailing, secondary: last.shown.trailing)]
+    }
+
+    private var caretEdgesToTheLeft: [CaretEdge] {
+        let edges = cellsFromTheLeft.flatMap { _, cell -> [CaretEdge] in
+            let leading = CaretEdge(x: cell.leading, index: cell.range.lowerBound, isLeading: true)
+            let trailing = CaretEdge(x: cell.trailing, index: cell.range.upperBound - 1, isLeading: false)
+            return cell.isRightToLeft ? [trailing, leading] : [leading, trailing]
+        }
+        return edges.enumerated().sorted { ($0.element.x, $0.offset) < ($1.element.x, $1.offset) }.map(\.element)
+    }
+
     /// The place of each user-perceived character, in the order of the text.
     private var cells: [Cell] {
         zip(runs, cellsByRun).sorted { $0.0.run.range.lowerBound < $1.0.run.range.lowerBound }.flatMap(\.1)
@@ -155,6 +226,7 @@ public struct Line: Sendable {
     /// Each run's cells, in the order of the text.
     private var cellsByRun: [[Cell]] {
         var all = runs.map(cells)
+        if goesLeft { return all }
         // Where the room added after a run's last character ends, a caret is in its middle, as it is
         // between characters of a run.
         for (number, placed) in runs.enumerated() where number + 1 < runs.count && !all[number].isEmpty {
@@ -176,12 +248,19 @@ public struct Line: Sendable {
         let run = placed.run
         if placed.isToken {
             // Each of its glyphs stands for a unit of what was left out, and the last one for the rest of it too.
+            let isRightToLeft: Bool
+            switch placed.tokenCarets {
+            case .letters(let direction): isRightToLeft = direction
+            case .whole(let direction):
+                let start = run.glyphs.map(\.stringIndex).min() ?? run.range.lowerBound
+                return [Cell(range: start ..< run.range.upperBound, left: placed.x, right: placed.x + run.width, isRightToLeft: direction)]
+            }
             var cells: [Cell] = [], x = placed.x
             for glyph in run.glyphs {
                 if cells.last?.range.lowerBound == glyph.stringIndex {
                     cells[cells.count - 1].right += glyph.advance
                 } else {
-                    cells.append(Cell(range: glyph.stringIndex ..< run.range.upperBound, left: x, right: x + glyph.advance, isRightToLeft: run.isRightToLeft))
+                    cells.append(Cell(range: glyph.stringIndex ..< run.range.upperBound, left: x, right: x + glyph.advance, isRightToLeft: isRightToLeft))
                 }
                 x += glyph.advance
             }
@@ -207,6 +286,7 @@ public struct Line: Sendable {
         var lefts = [Double?](repeating: nil, count: starts.count), rights = lefts
         // Half of what kerning took from each character's last glyph, where the next overlaps it.
         var kernings = [Double](repeating: 0, count: starts.count)
+        let goesLeft = goesLeft
         // Letters with room after them that is filled.
         var filled: Set<Int> = []
         var x = placed.x
@@ -218,8 +298,10 @@ public struct Line: Sendable {
             glyphCounts[owner] += 1
             if glyph.isFiller { filled.insert(owner) }
             // A letter with marks has its caret at its own edge, as Core Text's do.
-            kernings[owner] = glyphCounts[owner] > 1 || isControl(glyph.stringIndex) || run.style.box != nil
-                ? 0 : (run.font.advance(of: glyph.id) - glyph.advance) / 2
+            // One with no width, as in a font on its side, has nothing for the next to overlap.
+            let advance = run.font.advance(of: glyph.id)
+            let isApart = glyphCounts[owner] > 1 || isControl(glyph.stringIndex) || run.style.box != nil || advance == 0 && !goesLeft
+            kernings[owner] = isApart ? 0 : (advance - glyph.advance) / 2
         }
 
         /// What kerning took from a character at its right, which is a ligature's if it ends one.
@@ -256,6 +338,11 @@ public struct Line: Sendable {
             }
             position = end
         }
+        if goesLeft {
+            // They are as wide as without kerning.
+            for position in cells.indices where position + 1 == cells.count || lefts[position + 1] != nil { cells[position].right += kerning(of: position) * 2 }
+            return cells
+        }
         // A caret between kerned characters is in the middle of where they overlap.
         for position in cells.indices.dropLast() {
             let (left, right) = run.isRightToLeft ? (position + 1, position) : (position, position + 1)
@@ -263,6 +350,7 @@ public struct Line: Sendable {
             let inside = lefts[position + 1] == nil && !isIgnorable(cells[position + 1].range)
             let kerning = inside ? 0 : kerning(of: left)
             guard kerning != 0, abs(cells[left].right - cells[right].left) < 1e-6 else { continue }
+            if !run.isRightToLeft { cells[left].unkernedRight = cells[left].right + kerning * 2 }
             cells[left].right += kerning
             cells[right].left += kerning
         }
@@ -291,7 +379,8 @@ public struct Line: Sendable {
             let next = characters.partitioningIndex { $0 > first }
             if next == characters.count || characters[next] > last { return 0 }
         }
-        return glyph.addedRoom
+        // Some of it may only take back what the shaper added.
+        return glyph.addedRoom + run.font.shapedTracking * run.font.scale
     }
 
     private func isControl(_ index: Int) -> Bool {
@@ -314,5 +403,16 @@ public struct PlacedRun: Hashable, Sendable {
 
     /// Whether it is of the token of a truncated line, for the text of its range, which is left out.
     public let isToken: Bool
+
+    /// How the carets of a token go.
+    var tokenCarets = TokenCarets.letters(isRightToLeft: false)
+
+    /// QUIRK: A run of one that takes the place of a line's start or end has a caret only before and after it if it runs the other way than what it is in
+    /// place of. In a line's middle that is so if it runs the other way than the token itself does. Observed on macOS 27.0.1 in 648 lines with tokens of both directions;
+    /// `AttributedTextTests` pins it.
+    enum TokenCarets: Hashable, Sendable {
+        case whole(isRightToLeft: Bool)
+        case letters(isRightToLeft: Bool)
+    }
 }
 #endif

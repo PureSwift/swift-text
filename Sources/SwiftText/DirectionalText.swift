@@ -40,8 +40,7 @@ struct DirectionalText: Sendable {
     ///   - level: A level for all of the text, in place of those its characters have.
     ///   - embeddings: Parts that run ways of their own, in order, none in another.
     init(_ units: [UInt16], direction: WritingDirection, level forced: UInt8? = nil, embeddings: [EmbeddedDirection] = []) {
-        // Nothing below the Hebrew letters runs to the left, or has other text do so.
-        if embeddings.isEmpty, forced == 0 || forced == nil && direction != .rightToLeft, !units.contains(where: { $0 >= 0x590 }) {
+        if embeddings.isEmpty, forced == 0 || forced == nil && direction != .rightToLeft, units.allSatisfy(Self.isPlain) {
             (classes, levels) = ([], [UInt8](repeating: 0, count: units.count))
             var paragraphs: [(start: Int, level: UInt8)] = units.isEmpty ? [] : [(0, 0)]
             for index in units.indices.dropLast() where units[index] < 0x20 || units[index] == 0x85 {
@@ -149,6 +148,15 @@ struct DirectionalText: Sendable {
             BidiAlgorithm.resetWhitespace(in: &levels, classes: classes[part], baseLevel: paragraph.level)
         }
         return levels
+    }
+
+    /// Whether a unit is of those that neither run to the left nor have other text do so: all below the Hebrew letters, most punctuation, and
+    /// what is written in East Asia.
+    static func isPlain(_ unit: UInt16) -> Bool {
+        switch unit {
+        case ..<0x590, 0x2010 ... 0x2027, 0x3000 ... 0xD7FF, 0xFF01 ... 0xFFEE: true
+        default: false
+        }
     }
 
     /// Whether the whole text plainly runs left to right.

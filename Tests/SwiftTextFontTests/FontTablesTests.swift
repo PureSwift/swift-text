@@ -160,6 +160,41 @@ import CoreText
         #expect(VariedAdvances(try #require(FontTables(file: file(["fvar": fvar, "avar": words(2, 0, 0, 1), "HVAR": hvar])))) == nil)
     }
 
+    /// Which fonts have a run for the letters of each script in Core Text, as observed on macOS 27.0.1 with one whose GSUB was replaced by such tables.
+    @Test func scriptsAlike() throws {
+        /// A GSUB table with four features, and each script's own; `nil` for a script without any for a language it doesn't tell apart.
+        func isAlike(_ scripts: [(String, [Int]?)], _ more: [String: [UInt8]] = [:]) throws -> Bool {
+            let features = [("liga", 0), ("dlig", 1), ("liga", 0), ("liga", 2)]
+            var records = words(scripts.count), lists: [UInt8] = []
+            for (tag, own) in scripts {
+                records += Array(tag.utf8) + words(2 + scripts.count * 6 + lists.count)
+                lists += own.map { words(4, 0, 0, 0xFFFF, $0.count) + $0.flatMap { words($0) } } ?? words(0, 0)
+            }
+            var list = words(features.count), tables: [UInt8] = []
+            for (tag, lookup) in features {
+                list += Array(tag.utf8) + words(2 + features.count * 6 + tables.count)
+                tables += words(0, 1, lookup)
+            }
+            let start = 10 + records.count + lists.count
+            let table = words(1, 0, 10, start, start + list.count + tables.count) + records + lists + list + tables + words(0)
+            return try #require(FontTables(file: file(["GSUB": table].merging(more) { $1 }), face: 0)).treatsScriptsAlike
+        }
+        #expect(try #require(FontTables(file: file(), face: 0)).treatsScriptsAlike)
+        // One script, if that is a simple one.
+        for tag in ["DFLT", "latn", "hani", "kana", "hebr", "armn", "cher"] { #expect(try isAlike([(tag, [0, 1])]), "\(tag)") }
+        for tag in ["hang", "arab", "thai", "deva", "math", "zzzz"] {
+            #expect(try !isAlike([(tag, [0, 1])]) && !isAlike([("latn", [0]), (tag, [0])]), "\(tag)")
+        }
+        #expect(try isAlike([("latn", nil)]) && !isAlike([("cyrl", nil), ("latn", nil)]) && !isAlike([("cyrl", nil), ("latn", [0])]))
+        // Several, if they have the same features in the same order, that do the same.
+        #expect(try isAlike([("DFLT", [0, 1]), ("cyrl", [0, 1]), ("latn", [2, 1])]) && isAlike([("cyrl", []), ("latn", [])]))
+        for (first, second) in [([0, 1], [0]), ([0], [1]), ([0], [3]), ([0, 1], [1, 0]), ([0], [])] {
+            #expect(try !isAlike([("cyrl", first), ("latn", second)]), "\(first) \(second)")
+        }
+        // One with a morx table is shaped with that.
+        #expect(try isAlike([("thai", [0])], ["morx": words(0, 2, 0, 0)]))
+    }
+
     @Test func features() throws {
         /// A name table's strings, from 256 on.
         let names = ["Case", "Upper", "Lower"], start = 6 + names.count * 12
@@ -174,6 +209,19 @@ import CoreText
         let tables = try #require(FontTables(file: file(["name": name, "feat": feat]))), type = try #require(tables.typedFeatures.first)
         #expect(tables.typedFeatures.count == 1 && type.identifier == 3 && type.name == "Case" && type.isExclusive)
         #expect(type.settings.map(\.identifier) == [0, 2] && type.settings.map(\.name) == ["Upper", "Lower"] && type.defaultSetting == 1)
+    }
+
+    /// A pair that is kerned by -100, and -51 more on the way to an axis's end.
+    @Test func kerningAlongAnAxis() throws {
+        func subtable(_ coverage: Int, _ value: Int) -> [UInt8] { words(0, 22, coverage, 0, 1, 6, 0, 0, 3, 4, value & 0xFFFF) }
+        let fvar = words(1, 0, 16, 2, 1, 20, 0, 8) + Array("wght".utf8) + words(100, 0, 400, 0, 900, 0, 0, 256)
+        let gvar = words(1, 0, 1, 1, 0, 20, 0, 0, 0, 0) + words(0x4000)
+        let font = try file(["fvar": fvar, "gvar": gvar, "kern": words(1, 0, 0, 2) + subtable(0, -100) + subtable(0x2000, -51)])
+        func kerning(at weight: Double) throws -> [UInt8]? { try #require(FontTables(file: font, variations: [FontFile.tag("wght"): weight])).variedKerning }
+        try #expect(kerning(at: 400) == nil)
+        try #expect(kerning(at: 650) == words(1, 0, 0, 2) + subtable(0, -100) + subtable(0, -25))
+        try #expect(kerning(at: 900) == words(1, 0, 0, 2) + subtable(0, -100) + subtable(0, -51))
+        try #expect(kerning(at: 200) == words(1, 0, 0, 1) + subtable(0, -100))
     }
 }
 

@@ -157,7 +157,10 @@ public final class Typesetter: Sendable {
         let breaks = breaks, measures = measures
         var best: Int?
         for end in start + 1 ... text.units.count where breaks[end] != .prohibited && measures.startsCharacter[end] {
-            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset, measures) <= width + Self.slack else { break }
+            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset, measures) <= width + Self.slack else {
+                best = spacesEnd(in: max(start + 1, contentEnd(of: start ..< (best ?? start))) ..< end, from: start, width: width, offset: offset, measures) ?? best
+                break
+            }
             best = end
             if breaks[end] == .mandatory { break }
         }
@@ -172,6 +175,21 @@ public final class Typesetter: Sendable {
         var end = clusterBreak(from: start, width: width, offset: offset)
         while end < text.units.count, breaks[end] != .mandatory, isSpace(end) { end += 1 }
         return end
+    }
+
+    /// Where a line ends whose first character that doesn't fit is a space in part of the text; `nil` if that is another character.
+    ///
+    /// QUIRK: Such a line ends after its spaces whatever follows them, such as a word joiner or a space of no width, before which none ends if the spaces fit.
+    /// Observed on macOS 27.0.1 with 972 texts at 52 widths, but for an accent or a joiner right after a space; `BreakTests` pins it.
+    private func spacesEnd(in part: Range<Int>, from start: Int, width: Double, offset: Double, _ measures: Measures) -> Int? {
+        for index in part where isSpace(index) {
+            guard self.width(of: start ..< index, offset: offset, measures) <= width + Self.slack else { return nil }
+            guard self.width(of: start ..< index + 1, offset: offset, measures) > width + Self.slack else { continue }
+            var end = index + 1
+            while end < text.units.count, breaks[end] != .mandatory, isSpace(end) || text.units[end] == 0xA0 { end += 1 }
+            return end
+        }
+        return nil
     }
 
     /// Where a line that starts at `start` ends to fit `width`, broken between any two characters, or at

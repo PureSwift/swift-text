@@ -300,7 +300,9 @@ public final class Typesetter: Sendable {
 
     /// Whether a unit is a space or line end, which may go past the end of a line.
     func isSpace(_ index: Int) -> Bool {
-        guard let scalar = Unicode.Scalar(text.units[index]), scalar.properties.isWhitespace else { return false }
+        let unit = text.units[index]
+        if unit < 0x80 { return unit == 0x20 || 0x09 ... 0x0D ~= unit }
+        guard let scalar = Unicode.Scalar(unit), scalar.properties.isWhitespace else { return false }
         // No-break spaces are part of the words beside them.
         return LineBreakProperty(scalar).lineBreakClass != .GL
     }
@@ -373,7 +375,7 @@ public final class Typesetter: Sendable {
     /// - Parameter omitted: How many units before the line's end its last caret is.
     private func line(_ range: Range<Int>, of parts: [LinePart], omitted: Int = 0) -> Line {
         let baseLevel = directions.paragraphLevel(at: range.lowerBound)
-        let order = BidiAlgorithm.visualOrder(of: parts.map(\.run.level))
+        let order = parts.allSatisfy { $0.run.level == 0 } ? Array(parts.indices) : BidiAlgorithm.visualOrder(of: parts.map(\.run.level))
         let content = contentEnd(of: range)
         var trailing = 0.0
         for part in parts where part.run.range.upperBound > content && !part.isToken {
@@ -447,8 +449,8 @@ public final class Typesetter: Sendable {
         let tokenEnd = truncation != .end && end == range.upperBound ? max(contentEnd(of: range), start + 1) : end
 
         let way = truncation == .middle ? token?.isRightToLeft == true : level % 2 == 1
-        let starts = (token?.runs ?? []).map(\.run.range.lowerBound).sorted()
-        let tokens = (token?.runs ?? []).map { placed in
+        let shown = token?.runs ?? [], starts = shown.count > 1 ? shown.map(\.run.range.lowerBound).sorted() : []
+        let tokens = shown.map { placed in
             let run = placed.run
             // Each run of it is for a part of what was left out, and the last for the rest.
             func place(_ index: Int) -> Int { max(left.lowerBound, min(left.lowerBound + index - (token?.range.lowerBound ?? 0), tokenEnd - 1)) }

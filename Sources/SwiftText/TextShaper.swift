@@ -118,14 +118,29 @@ public final class TextShaper: Sendable {
     }
 
     /// The parts of a text that are shaped each on its own.
-    func items(in text: StyledText, directions: DirectionalText) -> [Item] {
+    ///
+    /// - Parameter finder: One that found some of the characters' faces before, if any.
+    func items(in text: StyledText, directions: DirectionalText, finder: FaceFinder? = nil) -> [Item] {
         var items: [Item] = []
         let scripts = ScriptItemizer.runs(in: text.units)
         var number = 0
-        var finder = FaceFinder(self)
+        var finder = finder ?? FaceFinder(self)
+        finder.skipOwn()
         for run in text.runs {
             // Characters are found within a style, so one whose parts differ in style is split.
             var index = run.range.lowerBound
+            // Text of the first characters is the style's own font's, and each of them a character.
+            if directions.isPlain, run.style.font.face.hasFirst(text.units[run.range]) {
+                finder.skipOwn()
+                while index < run.range.upperBound {
+                    while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
+                    let (end, script) = number < scripts.count ? (min(scripts[number].range.upperBound, run.range.upperBound), scripts[number].script)
+                        : (run.range.upperBound, ScriptItemizer.common)
+                    items.append(Item(range: index ..< end, style: run.style, face: run.style.font.face, script: script, level: 0))
+                    index = end
+                }
+                continue
+            }
             // The item being put together; its face is nil before the first.
             var start = index, face: FontFace?, script = ScriptItemizer.common, level: UInt8 = 0
             finder.start(run.style)
@@ -193,6 +208,8 @@ public final class TextShaper: Sendable {
     ///   - kerns: Whether to add its style's kerning.
     func shape(_ item: Item, of text: StyledText, joins: Bool = true, within bounds: Range<Int>? = nil, kerns: Bool = true) -> GlyphRun {
         if let box = item.style.box { return boxes(item, box, of: text) }
+        // Kana and ideographs are the same beside anything, so they are only shaped once for all that they are beside.
+        let joins = joins && !text.units[item.range].allSatisfy { $0 >= 0x3001 && isAlone($0) }
         let context = joins ? context(of: item.range, in: text, within: bounds) : item.range
         var runs = [shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)]
         if kerns { Self.kern(&runs, of: text) }
@@ -213,7 +230,7 @@ public final class TextShaper: Sendable {
     func shaped(_ item: Item, _ context: Range<Int>, of text: StyledText, features: [FontFeature], ranged: [RangedFeature] = []) -> ShapedItem {
         let key = ShapingCache.Key(
             face: item.face,
-            units: Array(text.units[context]),
+            units: context == text.units.indices ? text.units : Array(text.units[context]),
             range: item.range.lowerBound - context.lowerBound ..< item.range.upperBound - context.lowerBound,
             script: item.script,
             isRightToLeft: item.level % 2 == 1,
@@ -294,9 +311,10 @@ public final class TextShaper: Sendable {
         // QUIRK: Tabs and line ends are drawn by the font's glyphs for them, or as spaces if it has none, and take no room but for kerning. Letters are
         // shaped as if other controls weren't there. Observed on macOS 27.0.1 with each control between two letters in nine fonts; `ControlTests` pins it.
         var units = key.units
-        let controls = Set(key.range.filter { Unicode.Scalar(units[$0])?.isControl ?? false })
-        let shown = units.indices.filter { !controls.contains($0) || Unicode.Scalar(units[$0])?.properties.isWhitespace == true }
-        if shown.count < units.count {
+        func isControl(_ index: Int) -> Bool { Unicode.Scalar(units[index])?.isControl ?? false }
+        let controls = key.range.contains(where: isControl) ? Set(key.range.filter(isControl)) : []
+        let shown = controls.isEmpty ? [] : units.indices.filter { !controls.contains($0) || Unicode.Scalar(units[$0])?.properties.isWhitespace == true }
+        if !controls.isEmpty, shown.count < units.count {
             func place(_ index: Int) -> Int { shown.partitioningIndex { $0 >= index } }
             var rest = key
             rest.units = shown.map { units[$0] }
@@ -310,7 +328,7 @@ public final class TextShaper: Sendable {
         }
         for index in controls where Unicode.Scalar(units[index]).flatMap(key.face.glyph) == nil { units[index] = 0x20 }
 
-        let script = Script(key.script) ?? .common
+        let script = key.script == "Latn" ? latin : Script(key.script) ?? .common
         // Letters made to run the other way are shaped as they are drawn, which is what HarfBuzz does, or as they are
         // written, and then turned around.
         let isTurned = key.isRightToLeft && !isRightToLeft(script: key.script) && key.face.tables.kernsAsWritten
@@ -324,6 +342,10 @@ public final class TextShaper: Sendable {
         var accents = AccentPlaces(key.face, script: key.script, units: key.units, range: key.range)
         let order = accents == nil ? nil : AccentOrder(units, range: key.range, face: key.face)
         if isVertical { accents = nil }
+        // Most text has nothing of all that follows.
+        if order == nil, accents == nil, !isVertical, !key.isRightToLeft, controls.isEmpty, plainScripts.contains(key.script) {
+            return plain(key, features, script)
+        }
         let place = { (range: Range<Int>) in order?.range(range) ?? range }
         let shape = { (extra: [Feature], direction: Direction) -> [(cluster: Int, glyph: ShapedGlyph)] in key.face.shaping.shape(
             utf16: order?.units ?? units,
@@ -334,7 +356,7 @@ public final class TextShaper: Sendable {
             direction: direction,
             script: script,
             // Without a language HarfBuzz would take the process's, and shape differently by locale.
-            language: Language(key.language ?? "und"),
+            language: key.language.map { Language($0) } ?? noLanguage,
             clusters: .characters
         ).glyphs.compactMap { glyph in
             guard let order else { return (glyph.cluster, glyph) }
@@ -393,7 +415,7 @@ public final class TextShaper: Sendable {
             }
         }
         if key.script == "Arab" || key.script == "Syrc" { separateLamAlef(&glyphs, of: key.units) }
-        if !key.face.tables.kernsByPlaces { joinKerning(&glyphs) }
+        if !key.face.kernsByPlaces { joinKerning(&glyphs) }
         if !controls.isEmpty {
             let tracking = key.face.shapedTracking
             for index in glyphs.indices where controls.contains(glyphs[index].cluster) {
@@ -401,6 +423,35 @@ public final class TextShaper: Sendable {
             }
         }
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
+    }
+
+    /// The scripts whose letters are shaped with nothing of their own to do.
+    private static let plainScripts = ["Latn", ScriptItemizer.common, "Hani", "Hira", "Kana"]
+    private static let latin = Script("Latn") ?? .common
+    private static let noLanguage = Language("und")
+
+    /// The glyphs of text across that has no accents to place, controls or letters that go another way.
+    private static func plain(_ key: ShapingCache.Key, _ features: [FontFeature], _ script: Script) -> ShapedItem {
+        var settings: [Feature] = []
+        for feature in features {
+            if let own = try? Feature(tag: feature.tag, value: UInt32(clamping: feature.value)) { settings.append(own) }
+        }
+        for ranged in key.ranged {
+            if let own = try? Feature(tag: ranged.feature.tag, value: UInt32(clamping: ranged.feature.value), range: ranged.range) { settings.append(own) }
+        }
+        settings += VerticalText.omitted(from: features, isVertical: false, isDown: false)
+        let shaped = key.face.shaping.shape(utf16: key.units, range: key.range, features: settings, direction: .leftToRight, script: script,
+                                            language: key.language.map { Language($0) } ?? noLanguage, clusters: .characters).glyphs
+        var glyphs: [ShapedItem.Glyph] = []
+        glyphs.reserveCapacity(shaped.count)
+        for glyph in shaped {
+            if glyph.xAdvance == 0, let scalar = scalar(at: glyph.cluster, in: key.units), scalar.isIgnorable, key.face.glyph(for: scalar) == nil { continue }
+            glyphs.append(ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster,
+                                           xAdvance: glyph.xAdvance == 0 ? 0 : glyph.xAdvance + Float(key.face.advanceRemainder(of: glyph.glyph)),
+                                           xOffset: glyph.xOffset, yOffset: glyph.yOffset, isUnsafeToBreak: glyph.isUnsafeToBreak))
+        }
+        if !key.face.kernsByPlaces { joinKerning(&glyphs) }
+        return ShapedItem(glyphs: glyphs, overhang: 0)
     }
 
     /// Has the first letter of each pair take all of its kerning, which HarfBuzz shares between the two for a `kern` table.
@@ -517,6 +568,12 @@ struct ShapingCache: Sendable {
         let features: [FontFeature]
         /// The features asked of parts of the units.
         var ranged: [RangedFeature] = []
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(face)
+            units.withUnsafeBytes { hasher.combine(bytes: $0) }
+            hasher.combine(range)
+        }
     }
 
     private let limit: Int

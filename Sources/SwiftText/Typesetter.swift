@@ -21,33 +21,80 @@ public final class Typesetter: Sendable {
     /// What may come before each unit, and at the end. They are found when first asked for, as text
     /// that is all one line never needs them.
     private var breaks: [LineBreaker.Opportunity] {
-        knownBreaks.withLock { known in
-            if let known { return known }
-            let breaks = LineBreaker.opportunities(in: text.units, words: words)
-            known = breaks
-            return breaks
-        }
+        if let breaks = Self.lock.withLock({ _ in knownBreaks }) { return breaks }
+        // Found outside the lock, which all share: two threads may both find the same.
+        let breaks = LineBreaker.opportunities(in: text.units, words: words)
+        Self.lock.withLock { _ in knownBreaks = breaks }
+        return breaks
     }
-    private let knownBreaks = Locked<[LineBreaker.Opportunity]?>(nil)
+    nonisolated(unsafe) private var knownBreaks: [LineBreaker.Opportunity]?
+    nonisolated(unsafe) private var knownMeasures: Measures?
+    private static let lock = Locked(())
     private let words: WordFinder?
-
-    /// Whether a user-perceived character starts at each unit; true at the end.
-    let startsCharacter: [Bool]
-
-    /// The advances of all glyphs of the characters before each unit, and at the end. Lines are broken
-    /// by these, as Core Text's are, so a ligature's width counts as its first character's.
-    private let advances: [Double]
 
     /// Where the text's tabs are.
     private let tabs: [Int]
 
-    /// Whether the glyphs of the text before each unit are apart from those after it; true at the end.
-    private let canSplit: [Bool]
+    /// What is known of each unit for breaking lines and for carets. It is found when first asked for, too.
+    private var measures: Measures {
+        if let measures = Self.lock.withLock({ _ in knownMeasures }) { return measures }
+        let measures = Measures(text, runs)
+        Self.lock.withLock { _ in knownMeasures = measures }
+        return measures
+    }
 
-    /// Whether the glyphs beside a split before each unit might differ if each side were shaped alone.
-    private let isUnsafe: [Bool]
-    /// Whether each unit has a glyph of its own, which the later ones of a ligature don't.
-    private let hasGlyph: [Bool]
+    /// Whether a user-perceived character starts at each unit; true at the end.
+    var startsCharacter: [Bool] { measures.startsCharacter }
+
+    private final class Measures: Sendable {
+        let startsCharacter: [Bool]
+
+        /// Where they do, with the end.
+        let places: [Int]
+
+        /// The advances of all glyphs of the characters before each unit, and at the end. Lines are broken
+        /// by these, as Core Text's are, so a ligature's width counts as its first character's.
+        let advances: [Double]
+
+        /// Whether the glyphs of the text before each unit are apart from those after it; true at the end.
+        let canSplit: [Bool]
+
+        /// Whether the glyphs beside a split before each unit might differ if each side were shaped alone.
+        let isUnsafe: [Bool]
+        /// Whether each unit has a glyph of its own, which the later ones of a ligature don't.
+        let hasGlyph: [Bool]
+
+        init(_ text: StyledText, _ runs: [GlyphRun]) {
+            let count = text.units.count
+            var starts = [Bool](repeating: false, count: count + 1)
+            forEachCharacter(in: text.units, 0 ..< count) { range, _, _ in starts[range.lowerBound] = true }
+            starts[count] = true
+            startsCharacter = starts
+            places = starts.indices.filter { starts[$0] }
+
+            var widths = [Double](repeating: 0, count: count)
+            var canSplit = [Bool](repeating: false, count: count + 1)
+            canSplit[count] = true
+            var isUnsafe = [Bool](repeating: false, count: count + 1)
+            var hasGlyph = [Bool](repeating: false, count: count)
+            for run in runs {
+                for glyph in run.glyphs { hasGlyph[glyph.stringIndex] = true }
+                for glyph in run.glyphs where text.units[glyph.stringIndex] != 0x09 || run.style.box != nil {
+                    widths[glyph.stringIndex] += glyph.advance
+                    if glyph.isUnsafeToBreak { isUnsafe[glyph.stringIndex] = true }
+                }
+                Typesetter.findSplits(in: run, units: text.units, &canSplit)
+            }
+            self.canSplit = canSplit
+            self.isUnsafe = isUnsafe
+            self.hasGlyph = hasGlyph
+            var total = 0.0
+            advances = [0] + widths.map { width in
+                total += width
+                return total
+            }
+        }
+    }
 
     /// - Parameters:
     ///   - direction: The direction of the text's paragraphs.
@@ -57,47 +104,24 @@ public final class Typesetter: Sendable {
     ///     paragraphs around them keep their directions.
     ///   - words: Finds words in Thai, Lao, Khmer and Burmese. Without it such text breaks at spaces, or
     ///     between any two characters if it must.
-    public init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil,
-                embeddings: [EmbeddedDirection] = [], shaper: TextShaper, words: WordFinder? = nil) {
+    public convenience init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil,
+                            embeddings: [EmbeddedDirection] = [], shaper: TextShaper, words: WordFinder? = nil) {
+        self.init(text, direction: direction, level: level, embeddings: embeddings, shaper: shaper, words: words, finder: nil)
+    }
+
+    /// - Parameter finder: One that found some of the characters' faces before, if any.
+    init(_ text: StyledText, direction: WritingDirection, level: UInt8?, embeddings: [EmbeddedDirection], shaper: TextShaper, words: WordFinder?,
+         finder: FaceFinder?) {
         self.text = text
         self.shaper = shaper
         directions = DirectionalText(text.units, direction: direction, level: level, embeddings: embeddings)
-        (items, runs) = shaper.shape(shaper.items(in: text, directions: directions), of: text)
+        (items, runs) = shaper.shape(shaper.items(in: text, directions: directions, finder: finder), of: text)
         self.words = words
-
         tabs = text.units.indices.filter { text.units[$0] == 0x09 }
-
-        let count = text.units.count
-        var starts = [Bool](repeating: false, count: count + 1)
-        forEachCharacter(in: text.units, 0 ..< count) { range, _, _ in starts[range.lowerBound] = true }
-        starts[count] = true
-        startsCharacter = starts
-
-        var widths = [Double](repeating: 0, count: count)
-        var canSplit = [Bool](repeating: false, count: count + 1)
-        canSplit[count] = true
-        var isUnsafe = [Bool](repeating: false, count: count + 1)
-        var hasGlyph = [Bool](repeating: false, count: count)
-        for run in runs {
-            for glyph in run.glyphs { hasGlyph[glyph.stringIndex] = true }
-            for glyph in run.glyphs where text.units[glyph.stringIndex] != 0x09 || run.style.box != nil {
-                widths[glyph.stringIndex] += glyph.advance
-                if glyph.isUnsafeToBreak { isUnsafe[glyph.stringIndex] = true }
-            }
-            Self.findSplits(in: run, units: text.units, &canSplit)
-        }
-        self.canSplit = canSplit
-        self.isUnsafe = isUnsafe
-        self.hasGlyph = hasGlyph
-        var total = 0.0
-        advances = [0] + widths.map { width in
-            total += width
-            return total
-        }
     }
 
     /// Marks the units at which a run's glyphs can be split in two.
-    private static func findSplits(in run: GlyphRun, units: [UInt16], _ canSplit: inout [Bool]) {
+    fileprivate static func findSplits(in run: GlyphRun, units: [UInt16], _ canSplit: inout [Bool]) {
         canSplit[run.range.lowerBound] = true
         // In the order of the text, glyphs before a split must all be of characters before it.
         let indices = run.isRightToLeft ? run.glyphs.reversed().map(\.stringIndex) : run.glyphs.map(\.stringIndex)
@@ -130,10 +154,10 @@ public final class Typesetter: Sendable {
     public func lineBreak(from start: Int, width: Double, offset: Double = 0) -> Int {
         precondition(start >= 0 && start <= text.units.count, "The line starts outside the text")
         guard start < text.units.count else { return start }
-        let breaks = breaks
+        let breaks = breaks, measures = measures
         var best: Int?
-        for end in start + 1 ... text.units.count where breaks[end] != .prohibited && startsCharacter[end] {
-            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset) <= width + Self.slack else { break }
+        for end in start + 1 ... text.units.count where breaks[end] != .prohibited && measures.startsCharacter[end] {
+            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset, measures) <= width + Self.slack else { break }
             best = end
             if breaks[end] == .mandatory { break }
         }
@@ -141,7 +165,7 @@ public final class Typesetter: Sendable {
             // Spaces may go past the width, but a tab that starts past it is for the next line.
             let content = contentEnd(of: start ..< best)
             return tabs[tabs.partitioningIndex { $0 >= max(content, start + 1) }...].first {
-                $0 >= best || self.width(of: start ..< $0, offset: offset) > width + Self.slack
+                $0 >= best || self.width(of: start ..< $0, offset: offset, measures) > width + Self.slack
             }.map { min($0, best) } ?? best
         }
         // The spaces after the last character that fits go with it.
@@ -155,10 +179,10 @@ public final class Typesetter: Sendable {
     public func clusterBreak(from start: Int, width: Double, offset: Double = 0) -> Int {
         precondition(start >= 0 && start <= text.units.count, "The line starts outside the text")
         guard start < text.units.count else { return start }
-        let breaks = breaks
+        let breaks = breaks, measures = measures
         var best: Int?
-        for end in start + 1 ... text.units.count where startsCharacter[end] {
-            guard best == nil || self.width(of: start ..< end, offset: offset) <= width + Self.slack else { break }
+        for end in start + 1 ... text.units.count where measures.startsCharacter[end] {
+            guard best == nil || self.width(of: start ..< end, offset: offset, measures) <= width + Self.slack else { break }
             best = end
             if breaks[end] == .mandatory { break }
         }
@@ -194,18 +218,19 @@ public final class Typesetter: Sendable {
 
     /// Where the user-perceived character at `start` ends.
     func characterEnd(after start: Int) -> Int {
-        startsCharacter.indices.dropFirst(start + 1).first { startsCharacter[$0] } ?? text.units.count
+        let starts = startsCharacter
+        return starts.indices.dropFirst(start + 1).first { starts[$0] } ?? text.units.count
     }
 
     /// Sums of advances differ in their last digits from the same width added up in another order.
     private static let slack = 1e-6
 
     /// - Parameter offset: How far the text starts from where its line's tab stops are measured.
-    private func width(of range: Range<Int>, offset: Double) -> Double {
-        let width = advances[range.upperBound] - advances[range.lowerBound]
-        guard let tab = firstTab(in: range) else { return width + addedWidth(of: range) }
-        let added = addedWidth(of: range.lowerBound ..< tab)
-        return tabWidths(in: range, offset: offset + added).reduce(width + added) { $0 + $1.width }
+    private func width(of range: Range<Int>, offset: Double, _ measures: Measures) -> Double {
+        let width = measures.advances[range.upperBound] - measures.advances[range.lowerBound]
+        guard let tab = firstTab(in: range) else { return width + addedWidth(of: range, measures) }
+        let added = addedWidth(of: range.lowerBound ..< tab, measures)
+        return tabWidths(in: range, offset: offset + added, measures).reduce(width + added) { $0 + $1.width }
     }
 
     private func firstTab(in range: Range<Int>) -> Int? {
@@ -217,12 +242,13 @@ public final class Typesetter: Sendable {
     ///
     /// QUIRK: A line that starts at an accent with a glyph of its own is broken as if that had no more room than after its letter, though it may have.
     /// Observed on macOS 27.0.1 with 17 strings in nine fonts; `AccentTests` pins it.
-    private func addedWidth(of range: Range<Int>) -> Double {
-        guard !range.isEmpty, !hasGlyph[range.lowerBound] else { return 0 }
+    private func addedWidth(of range: Range<Int>, _ measures: Measures) -> Double {
+        guard !range.isEmpty, !measures.hasGlyph[range.lowerBound] else { return 0 }
         var item = items[items.partitioningIndex { $0.range.upperBound > range.lowerBound }]
         guard item.range.lowerBound < range.lowerBound, item.style.box == nil else { return 0 }
         item.range = range.clamped(to: item.range)
-        return shaper.shape(item, of: text, within: range.lowerBound ..< text.units.count).width - (advances[item.range.upperBound] - advances[range.lowerBound])
+        return shaper.shape(item, of: text, within: range.lowerBound ..< text.units.count).width
+            - (measures.advances[item.range.upperBound] - measures.advances[range.lowerBound])
     }
 
     // QUIRK: A line that starts between a letter and its accent is set as if the text started there: the accent has the room it has by itself. Observed on
@@ -234,7 +260,7 @@ public final class Typesetter: Sendable {
     }
 
     /// The tabs in a line, each with the room it takes.
-    private func tabWidths(in range: Range<Int>, offset: Double) -> [(index: Int, width: Double)] {
+    private func tabWidths(in range: Range<Int>, offset: Double, _ measures: Measures) -> [(index: Int, width: Double)] {
         var number = tabs.partitioningIndex { $0 >= range.lowerBound }
         guard number < tabs.count, tabs[number] < range.upperBound else { return [] }
         var widths: [(index: Int, width: Double)] = []
@@ -244,12 +270,12 @@ public final class Typesetter: Sendable {
             number += 1
             let style = runs[items.partitioningIndex { $0.range.upperBound > tab }].style
             guard style.box == nil else { continue }
-            place += advances[tab] - advances[start]
+            place += measures.advances[tab] - measures.advances[start]
             start = tab
             let next = number < tabs.count ? min(tabs[number], range.upperBound) : range.upperBound
             var width = 0.0
             if let stop = style.tabs.stop(after: place) {
-                width = max(0, stop.position - place - room(beforeStopOf: stop, for: tab + 1 ..< next))
+                width = max(0, stop.position - place - room(beforeStopOf: stop, for: tab + 1 ..< next, measures.advances))
             }
             widths.append((tab, width))
             place += width
@@ -258,7 +284,7 @@ public final class Typesetter: Sendable {
     }
 
     /// How much of the text after a tab goes before the tab's stop.
-    private func room(beforeStopOf stop: TabStop, for range: Range<Int>) -> Double {
+    private func room(beforeStopOf stop: TabStop, for range: Range<Int>, _ advances: [Double]) -> Double {
         if !stop.terminators.isEmpty, stop.alignment == .end,
            let end = range.first(where: { Unicode.Scalar(text.units[$0]).map(stop.terminators.contains) ?? false }) {
             // The terminator itself is in the middle of the stop.
@@ -293,6 +319,14 @@ public final class Typesetter: Sendable {
     /// - Parameter offset: How far the line starts from where its tab stops are measured.
     public func line(_ range: Range<Int>, offset: Double = 0) -> Line {
         precondition(range.lowerBound >= 0 && range.upperBound <= text.units.count, "The range is outside the text")
+        // Text that is all one run, as most of one line is.
+        if runs.count == 1, range == text.units.indices, items[0].range == range, directions.isPlain, tabs.isEmpty {
+            let run = runs[0], content = contentEnd(of: range)
+            var trailing = 0.0
+            if content < range.upperBound { for glyph in run.glyphs where glyph.stringIndex >= content { trailing += glyph.advance } }
+            return Line(range: range, omitted: 0, runs: [PlacedRun(run: run, x: 0, isToken: false)], isRightToLeft: false,
+                        trailingWhitespaceWidth: trailing, typesetter: self)
+        }
         return line(range, of: parts(of: range, offset: offset).map { LinePart(run: $0) })
     }
 
@@ -324,7 +358,8 @@ public final class Typesetter: Sendable {
         // What is before the first may be wider than in the whole text, if the line starts in a ligature or at an accent.
         let place = parts.reduce(0) { sum, part in part.glyphs.reduce(sum) { $1.stringIndex < tab ? $0 + $1.advance : $0 } }
         var number = 0
-        for (index, width) in tabWidths(in: range, offset: offset + place - (advances[tab] - advances[range.lowerBound])) {
+        let measures = measures
+        for (index, width) in tabWidths(in: range, offset: offset + place - (measures.advances[tab] - measures.advances[range.lowerBound]), measures) {
             while parts[number].range.upperBound <= index { number += 1 }
             for position in parts[number].glyphs.indices where parts[number].glyphs[position].stringIndex == index {
                 parts[number].glyphs[position].advance = width
@@ -350,8 +385,7 @@ public final class Typesetter: Sendable {
             defer { x += parts[index].run.width }
             return PlacedRun(run: parts[index].run, x: x, isToken: parts[index].isToken, tokenCarets: parts[index].tokenCarets)
         }
-        return Line(range: range, omitted: omitted, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing,
-                    characters: range.filter { startsCharacter[$0] }, units: Array(text.units[range]))
+        return Line(range: range, omitted: omitted, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing, typesetter: self)
     }
 
     // MARK: Shortening and stretching
@@ -377,17 +411,21 @@ public final class Typesetter: Sendable {
         let room = width + line.trailingWhitespaceWidth - (token?.width ?? 0) + Self.slack
         guard room >= 0 else { return nil }
 
-        let ends = range.filter { startsCharacter[$0] } + [range.upperBound]
-        let total = self.width(of: range, offset: offset)
+        let measures = measures, canSplit = measures.canSplit
+        let places = measures.places, first = places.partitioningIndex { $0 >= range.lowerBound }, last = places.partitioningIndex { $0 >= range.upperBound }
+        /// Where the line's characters start, and its end.
+        func end(_ number: Int) -> Int { first + number < last ? places[first + number] : range.upperBound }
+        let numbers = 0 ..< last - first + 1
+        let total = self.width(of: range, offset: offset, measures)
         /// Where the text from the line's start that fits in `room` ends.
         func head(_ room: Double) -> Int {
-            ends[max(0, ends.partitioningIndex { self.width(of: range.lowerBound ..< $0, offset: offset) > room } - 1)]
+            end(max(0, numbers.partitioningIndex { self.width(of: range.lowerBound ..< end($0), offset: offset, measures) > room } - 1))
         }
         /// Where the text up to the line's end that fits in `room` starts.
         func tail(_ room: Double) -> Int {
-            ends[min(ends.count - 1, ends.partitioningIndex {
-                total - self.width(of: range.lowerBound ..< $0, offset: offset) <= room
-            })]
+            end(min(numbers.count - 1, numbers.partitioningIndex {
+                total - self.width(of: range.lowerBound ..< end($0), offset: offset, measures) <= room
+            }))
         }
         var left: Range<Int> = switch truncation {
         case .start: range.lowerBound ..< tail(room)
@@ -476,12 +514,13 @@ public final class Typesetter: Sendable {
             return shaper.shape(item, of: text, within: range.lowerBound ..< text.units.count)
         }
         let startsInside = range.lowerBound > run.range.lowerBound, endsInside = range.upperBound < run.range.upperBound
+        let measures = measures, (canSplit, isUnsafe) = (measures.canSplit, measures.isUnsafe)
         guard level == run.level, !startsInside || canSplit[range.lowerBound], !endsInside || canSplit[range.upperBound] else {
             // Each side of a ligature is shaped as if the other weren't there.
             return shaper.shape(item, of: text, joins: level != run.level)
         }
         var part = run.part(range)
-        if endsInside, isUnsafe[range.upperBound], !run.isRightToLeft, run.style.box == nil, let last = part.glyphs.last, startsCharacter[last.stringIndex],
+        if endsInside, isUnsafe[range.upperBound], !run.isRightToLeft, run.style.box == nil, let last = part.glyphs.last, measures.startsCharacter[last.stringIndex],
            last.advance != 0, text.units[last.stringIndex] >= 0x20 {
             part.kerningAtEnd = last.advance - last.addedRoom - run.font.advance(of: last.id)
         }

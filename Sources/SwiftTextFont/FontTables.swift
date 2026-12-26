@@ -22,6 +22,8 @@ public struct FontTables: Sendable {
 
     /// The names by their numbers.
     private let names: [Int: [Name]]
+    /// The PostScript name.
+    public let postScriptName: String?
 
     /// How much further apart letters go, in units, at each size the font says it for.
     private let trackings: [(size: Double, value: Double)]
@@ -81,6 +83,7 @@ public struct FontTables: Sendable {
         let axes = table("fvar").map { FontTables.axes($0, name: name) } ?? []
         instances = table("fvar").map { FontTables.instances($0, axes: axes, name: name) } ?? []
         (self.names, self.axes) = (names, axes)
+        postScriptName = name(6)
         trackings = table("trak").map(FontTables.trackings) ?? []
         location = axes.map { min(max(variations[$0.tag] ?? $0.defaultValue, $0.minimum), $0.maximum) }
 
@@ -108,7 +111,7 @@ public struct FontTables: Sendable {
     private init(_ other: FontTables, at place: [UInt32: Double]) {
         (file, face, unitsPerEm, glyphCount, axes) = (other.file, other.face, other.unitsPerEm, other.glyphCount, other.axes)
         (metrics, letterHeights) = (other.metrics, other.letterHeights)
-        (instances, names, trackings) = (other.instances, other.names, other.trackings)
+        (instances, names, trackings, postScriptName) = (other.instances, other.names, other.trackings, other.postScriptName)
         location = axes.map { min(max(place[$0.tag] ?? $0.defaultValue, $0.minimum), $0.maximum) }
         varyMetrics()
     }
@@ -215,8 +218,6 @@ public struct FontTables: Sendable {
         0x23: "be", 0x24: "sl", 0x25: "et", 0x26: "lv", 0x27: "lt", 0x29: "fa", 0x2A: "vi", 0x2B: "hy", 0x2D: "eu", 0x39: "hi", 0x3E: "ms",
     ]
 
-    /// The PostScript name.
-    public var postScriptName: String? { name(6)?.string }
     /// The family name.
     public var family: String? { (name(16) ?? name(1))?.string }
     /// The style's name: that of the place on the axes, when it isn't their default.

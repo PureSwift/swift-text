@@ -27,8 +27,8 @@ public struct EmbeddedDirection: Hashable, Sendable {
 /// A text's characters' directions, by UTF-16 unit.
 struct DirectionalText: Sendable {
 
-    /// Each unit's bidirectional class.
-    let classes: [BidiClass]
+    /// Each unit's bidirectional class; none where the whole text plainly runs left to right.
+    private let classes: [BidiClass]
 
     /// Each unit's level, before lines are broken. The units of a user-perceived character have one.
     let levels: [UInt8]
@@ -40,6 +40,16 @@ struct DirectionalText: Sendable {
     ///   - level: A level for all of the text, in place of those its characters have.
     ///   - embeddings: Parts that run ways of their own, in order, none in another.
     init(_ units: [UInt16], direction: WritingDirection, level forced: UInt8? = nil, embeddings: [EmbeddedDirection] = []) {
+        if embeddings.isEmpty, forced == 0 || forced == nil && direction != .rightToLeft, units.allSatisfy(Self.isPlain) {
+            (classes, levels) = ([], [UInt8](repeating: 0, count: units.count))
+            var paragraphs: [(start: Int, level: UInt8)] = units.isEmpty ? [] : [(0, 0)]
+            for index in units.indices.dropLast() where units[index] < 0x20 || units[index] == 0x85 {
+                guard Unicode.Scalar(units[index]).map(BidiClass.init) == .B, units[index] != 0x0D || units[index + 1] != 0x0A else { continue }
+                paragraphs.append((index + 1, 0))
+            }
+            self.paragraphs = paragraphs
+            return
+        }
         let string = String(decoding: units, as: UTF16.self)
         let scalars = Array(string.unicodeScalars)
         let scalarClasses = scalars.map(BidiClass.init)
@@ -129,6 +139,7 @@ struct DirectionalText: Sendable {
     /// The levels of a line's units, with the spaces and line ends at its end at their paragraph's level.
     func levels(inLine line: Range<Int>) -> ArraySlice<UInt8> {
         var levels = levels[line]
+        if isPlain { return levels }
         for number in paragraph(at: line.lowerBound) ..< paragraphs.count {
             let paragraph = paragraphs[number]
             guard paragraph.start < line.upperBound else { break }
@@ -139,6 +150,18 @@ struct DirectionalText: Sendable {
         return levels
     }
 
+    /// Whether a unit is of those that neither run to the left nor have other text do so: all below the Hebrew letters, most punctuation, and
+    /// what is written in East Asia.
+    static func isPlain(_ unit: UInt16) -> Bool {
+        switch unit {
+        case ..<0x590, 0x2010 ... 0x2027, 0x3000 ... 0xD7FF, 0xFF01 ... 0xFFEE: true
+        default: false
+        }
+    }
+
+    /// Whether the whole text plainly runs left to right.
+    var isPlain: Bool { classes.isEmpty }
+
     /// The level of the paragraph a unit is in.
     func paragraphLevel(at index: Int) -> UInt8 {
         paragraphs.isEmpty ? 0 : paragraphs[paragraph(at: index)].level
@@ -146,7 +169,7 @@ struct DirectionalText: Sendable {
 
     /// Whether a paragraph starts at a unit, which the text's first is the start of.
     func startsParagraph(at index: Int) -> Bool {
-        index < classes.count && paragraphs[paragraph(at: index)].start == index
+        index < levels.count && paragraphs[paragraph(at: index)].start == index
     }
 
     /// The number of the paragraph a unit is in.

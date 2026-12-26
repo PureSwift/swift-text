@@ -9,6 +9,11 @@ extension TextShaper {
     /// Shapes the parts of a text. A part starts later than its style where its first characters are drawn by the glyphs of the
     /// part before, such as an accent of another color than its letter, and is left out if all of them are.
     func shape(_ items: [Item], of text: StyledText) -> (items: [Item], runs: [GlyphRun]) {
+        if items.count == 1 {
+            var runs = [shape(items[0], of: text, kerns: false)]
+            Self.kern(&runs, of: text)
+            return (items, runs)
+        }
         var kept: [Item] = [], runs: [GlyphRun] = [], start = 0
         kept.reserveCapacity(items.count)
         runs.reserveCapacity(items.count)

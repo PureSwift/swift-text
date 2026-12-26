@@ -29,6 +29,9 @@ public final class FontFace: Sendable {
     /// How the font says its glyphs make a line wider, if it does.
     let justification: JustificationTable?
 
+    /// The glyphs of the first characters, which most text is of; the greatest number for one it has none for.
+    private let firstGlyphs: [UInt32]
+
     /// Whether it joins letters at places that go up and down.
     let joinsAtHeights: Bool
 
@@ -126,6 +129,7 @@ public final class FontFace: Sendable {
         splitsScripts = !tables.treatsScriptsAlike && !["Arial", "Times New Roman", "Courier New"].contains(freeType.familyName)
         hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }
         self.harfBuzz = harfBuzz
+        firstGlyphs = (0 ..< 0x300).map { harfBuzz.glyph(for: Unicode.Scalar($0)!) ?? .max }
         // Core Text keeps the parts of units that an HVAR table gives, and rounds the advances of variable fonts without one
         // (observed on macOS 27.0.1).
         changes = tables.variations.isEmpty ? nil : VariedAdvances(tables)
@@ -152,7 +156,14 @@ public final class FontFace: Sendable {
 
     /// The glyph the font has for a character, or `nil` if it has none.
     public func glyph(for scalar: Unicode.Scalar) -> UInt32? {
-        harfBuzz.glyph(for: scalar)
+        guard scalar.value < 0x300 else { return harfBuzz.glyph(for: scalar) }
+        let glyph = firstGlyphs[Int(scalar.value)]
+        return glyph == .max ? nil : glyph
+    }
+
+    /// Whether all of a text is of the first characters, and what shows of it has glyphs.
+    func hasFirst(_ units: ArraySlice<UInt16>) -> Bool {
+        units.allSatisfy { $0 < 0x300 && (firstGlyphs[Int($0)] != .max || Unicode.Scalar($0)?.needsGlyph == false) }
     }
 
     /// Whether it has a glyph for what isn't even a character, as a font of last resort does.
@@ -161,12 +172,17 @@ public final class FontFace: Sendable {
     /// Whether the font can draw a user-perceived character: it has a glyph for each scalar that
     /// shows, as they are written or in either of Unicode's normal forms, which shaping tries.
     public func covers(_ character: Character) -> Bool {
-        func covers(_ scalars: some Sequence<Unicode.Scalar>) -> Bool {
-            // A space does for one that lines don't break at.
-            scalars.allSatisfy { !$0.needsGlyph || glyph(for: $0) != nil || $0 == "\u{A0}" && glyph(for: " ") != nil }
-        }
-        if covers(character.unicodeScalars) { return true }
-        return covers(Normalization.composed(character.unicodeScalars)) || covers(Normalization.decomposed(character.unicodeScalars))
+        // A space does for one that lines don't break at.
+        func covers(_ scalar: Unicode.Scalar) -> Bool { glyph(for: scalar) != nil || !scalar.needsGlyph || scalar == "\u{A0}" && glyph(for: " ") != nil }
+        let scalars = character.unicodeScalars
+        func coversOther() -> Bool { Normalization.composed(scalars).allSatisfy(covers) || Normalization.decomposed(scalars).allSatisfy(covers) }
+        // Most of those asked about again and again are one scalar.
+        guard let scalar = scalars.first, scalars.index(after: scalars.startIndex) == scalars.endIndex else { return scalars.allSatisfy(covers) || coversOther() }
+        if covers(scalar) { return true }
+        if let covers = known.withLock({ $0.covered[scalar] }) { return covers }
+        let covers = coversOther()
+        known.withLock { $0.covered[scalar] = covers }
+        return covers
     }
 
     /// The part of a unit that a glyph's advance has besides what HarfBuzz gives, which is rounded.
@@ -204,7 +220,7 @@ extension Unicode.Scalar {
     /// A line end, tab or other control, which takes a place in the text but draws nothing.
     var isControl: Bool {
         // The first test is all that most text needs.
-        if value >= 0x20, value < 0x7F { return false }
+        if value >= 0x20, value < 0x7F || value >= 0xA0 && value < 0x2028 { return false }
         return properties.generalCategory == .control || value == 0x2028 || value == 0x2029
     }
 
@@ -216,7 +232,9 @@ extension Unicode.Scalar {
     /// Whether a font must have a glyph for it to show: not a control, nor a character such as a
     /// joiner or a variation selector that only affects its neighbors.
     var needsGlyph: Bool {
-        !isControl && !isIgnorable
+        // Kana and ideographs all do.
+        if value >= 0x3001, value < 0xFFFF, isAlone(UInt16(value)) { return true }
+        return !isControl && !isIgnorable
     }
 }
 #endif

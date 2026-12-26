@@ -10,13 +10,21 @@ struct ReorderedGlyphs {
 
     init(_ text: AttributedText) { self.text = text }
 
+    /// Whether a run is only made into itself.
+    func isInOrder(_ placed: PlacedRun) -> Bool {
+        let run = placed.run
+        if placed.isToken || run.isRightToLeft || run.style.box != nil || text.pieces[run.style.tag].attributes.isVertical { return true }
+        return drawn <= run.range.lowerBound && run.glyphs.indices.dropFirst().allSatisfy { run.glyphs[$0 - 1].stringIndex <= run.glyphs[$0].stringIndex }
+    }
+
     /// The runs that a run is made into, each with its piece.
     ///
     /// - Parameter next: The run at its right.
     mutating func split(_ placed: PlacedRun, next: PlacedRun?) -> [(run: PlacedRun, piece: Int)] {
         let run = placed.run, whole = [(run: placed, piece: run.style.tag)]
-        guard !placed.isToken, !run.isRightToLeft, run.style.box == nil, !text.pieces[run.style.tag].attributes.isVertical else { return whole }
-        let indices = run.glyphs.map(\.stringIndex), start = max(run.range.lowerBound, drawn)
+        if isInOrder(placed) { return whole }
+        let start = max(run.range.lowerBound, drawn)
+        let indices = run.glyphs.map(\.stringIndex)
         guard var highest = indices.first, start > run.range.lowerBound || zip(indices, indices.dropFirst()).contains(where: >),
               run.font.face.tables.table("morx") == nil else { return whole }
 

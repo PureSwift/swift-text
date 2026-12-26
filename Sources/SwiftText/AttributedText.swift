@@ -162,6 +162,7 @@ public final class AttributedText: Sendable {
         precondition(start == units.count, "The pieces must cover the text")
 
         start = 0
+        var finder = FaceFinder(shaper)
         for (number, piece) in kept.enumerated() {
             let attributes = piece.attributes, range = start ..< piece.end
             start = piece.end
@@ -180,7 +181,7 @@ public final class AttributedText: Sendable {
                 runs += Self.runs(of: glyph, range, attributes, style, units)
                 continue
             }
-            var own = Self.tracked(StyleRun(range: range, style: style), attributes, shaper, units)
+            var own = Self.tracked(StyleRun(range: range, style: style), attributes, shaper, units, &finder)
             if let ruby = attributes.ruby, attributes.hasRuby {
                 let characters = Array(String(decoding: units[range], as: UTF16.self))
                 let alone = StyledText(utf16: Array(units[range]), runs: own.map { run in
@@ -205,7 +206,7 @@ public final class AttributedText: Sendable {
         self.shaper = shaper
         self.words = words
         typesetter = Typesetter(StyledText(utf16: units, runs: runs), direction: kept.first?.attributes.paragraphDirection ?? .natural,
-                                level: level, embeddings: embeddings, shaper: shaper, words: words)
+                                level: level, embeddings: embeddings, shaper: shaper, words: words, finder: finder)
     }
 
     // MARK: Styles
@@ -224,34 +225,47 @@ public final class AttributedText: Sendable {
 
     /// A run with the tracking of the font that each character is drawn in added after it, which is all of it if
     /// there is none.
-    private static func tracked(_ run: StyleRun, _ attributes: Attributes, _ shaper: TextShaper, _ units: [UInt16]) -> [StyleRun] {
+    private static func tracked(_ run: StyleRun, _ attributes: Attributes, _ shaper: TextShaper, _ units: [UInt16],
+                                _ finder: inout FaceFinder) -> [StyleRun] {
         guard run.style.box == nil else { return [run] }
         if attributes.goesByHeight { return vertical(run, shaper, units, isUpright: attributes.isVertical) }
         let font = attributes.font, own = font.addedTracking
         guard own != 0 || font.tracksFallbacks || units[run.range].contains(where: mayBePicture) else { return [run] }
-        var finder = FaceFinder(shaper), known: [FontFace: Double] = [:]
+        // Each of these is a character that shows, and its own font's.
+        if font.face.hasFirst(units[run.range]), units[run.range].allSatisfy({ 0x20 ..< 0x7F ~= $0 || $0 >= 0xA0 && $0 != 0xAD }) {
+            return [StyleRun(range: run.range, style: adding(own, to: run.style))]
+        }
+        // The last face that wasn't the font's own, and its tracking.
+        var other: (face: FontFace, tracking: Double)?
+        finder.skipOwn()
         finder.start(run.style)
-        func tracking(_ character: Character) -> Double {
-            let scalars = character.unicodeScalars
-            let face = finder.face(for: scalars.index(after: scalars.startIndex) == scalars.endIndex ? scalars.first : nil) { character } ?? font.face
-            guard scalars.contains(where: shows) else { return 0 }
-            if face == font.face { return font.face.covers(character) ? own : 0 }
-            guard font.tracksFallbacks || character.utf16.contains(where: mayBePicture) else { return 0 }
-            if let known = known[face] { return known }
+        /// - Parameter scalar: The only scalar of the character, if it has one.
+        func tracking(_ scalar: Unicode.Scalar?, _ character: () -> Character) -> Double {
+            let face = finder.face(for: scalar, character) ?? font.face
+            guard scalar.map(shows) ?? character().unicodeScalars.contains(where: shows) else { return 0 }
+            if face == font.face { return font.face.covers(character()) ? own : 0 }
+            guard font.tracksFallbacks || scalar.map({ $0.value >= 0x2000 }) ?? character().utf16.contains(where: mayBePicture) else { return 0 }
+            if let other, other.face == face { return other.tracking }
             let added = shaper.font(face, for: font).addedTracking
-            known[face] = added
+            other = (face, added)
             return added
         }
         var runs: [StyleRun] = []
         var start = run.range.lowerBound, end = start, last = 0.0
-        for character in String(decoding: units[run.range], as: UTF16.self).flatMap(withoutJoiners) {
-            let next = tracking(character)
+        func add(_ length: Int, _ next: Double) {
             if next != last, end > start {
                 runs.append(StyleRun(range: start ..< end, style: adding(last, to: run.style)))
                 start = end
             }
             last = next
-            end += character.utf16.count
+            end += length
+        }
+        forEachCharacter(in: units, run.range) { range, scalar, character in
+            if let scalar { return add(range.count, tracking(scalar, character)) }
+            for part in withoutJoiners(character()) {
+                let scalars = part.unicodeScalars
+                add(part.utf16.count, tracking(scalars.index(after: scalars.startIndex) == scalars.endIndex ? scalars.first : nil) { part })
+            }
         }
         if end > start { runs.append(StyleRun(range: start ..< end, style: adding(last, to: run.style))) }
         return runs

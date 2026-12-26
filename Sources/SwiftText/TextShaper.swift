@@ -308,6 +308,10 @@ public final class TextShaper: Sendable {
     }
 
     private static func shape(_ key: ShapingCache.Key) -> ShapedItem {
+        // Text of the first characters without controls has none of what the rest is about.
+        if !key.isRightToLeft, plainScripts.contains(key.script), isOfFirstLetters(key.units, key.range), !VerticalText.isSet(by: key.features) {
+            return plain(key, key.features, key.script == "Latn" ? latin : Script(key.script) ?? .common)
+        }
         // QUIRK: Tabs and line ends are drawn by the font's glyphs for them, or as spaces if it has none, and take no room but for kerning. Letters are
         // shaped as if other controls weren't there. Observed on macOS 27.0.1 with each control between two letters in nine fonts; `ControlTests` pins it.
         var units = key.units
@@ -423,6 +427,14 @@ public final class TextShaper: Sendable {
             }
         }
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
+    }
+
+    /// Whether part of a text has only characters below U+0300, none of them a control.
+    private static func isOfFirstLetters(_ units: [UInt16], _ range: Range<Int>) -> Bool {
+        units.withUnsafeBufferPointer { units in
+            for index in range where units[index] < 0x20 || units[index] >= 0x7F && units[index] < 0xA0 || units[index] >= 0x300 { return false }
+            return true
+        }
     }
 
     /// The scripts whose letters are shaped with nothing of their own to do.

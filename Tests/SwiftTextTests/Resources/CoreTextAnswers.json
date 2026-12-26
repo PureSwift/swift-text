@@ -46676,12 +46676,25 @@
           },
           {
             "glyphs" : [
-
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 65535,
+                "stringIndex" : 2,
+                "x" : 0,
+                "y" : 0
+              }
             ],
             "width" : 0
           },
           {
             "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 65535,
+                "stringIndex" : 2,
+                "x" : 0,
+                "y" : 0
+              },
               {
                 "font" : "Inter-Regular-Shaping",
                 "id" : 31,
@@ -47018,6 +47031,13 @@
           },
           {
             "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 65535,
+                "stringIndex" : 11,
+                "x" : 0,
+                "y" : 0
+              },
               {
                 "font" : "Inter-Regular-Shaping",
                 "id" : 330,

@@ -123,6 +123,62 @@ import CoreText
             CoreTextTests.compare(ShapedLine(glyphs: glyphs, width: ours.width), theirs, "\(name) \(text.unicodeScalars.map(\.value))")
         }
     }
+
+    /// The signs for thousands and millions, which go around the letter's lower left corner.
+    @Test(arguments: ["TimesNewRomanPSMT", "ArialMT", "CourierNewPSMT"], ["\u{430}", "\u{43C}", "\u{428}", "\u{456}", "A", "x"])
+    func numeralSignsAsCoreText(name: String, letter: String) throws {
+        try compare(["\u{488}", "\u{489}"].map { letter + $0 + "b" }, name)
+    }
+
+    /// Accents on ideographs, kana and Hangul, kana's marks for voiced sounds, and the marks for the tones of ideographs.
+    @Test(arguments: ["HiraginoSans-W3", "HiraMinProN-W3", "ArialUnicodeMS", "STSongti-SC-Regular", "AppleSDGothicNeo-Regular"],
+          ["\u{6F22}", "\u{3042}", "\u{30A2}", "\u{3001}", "\u{AC00}"])
+    func marksOfEastAsiaAsCoreText(name: String, letter: String) throws {
+        try compare(["\u{301}", "\u{323}", "\u{308}\u{301}", "\u{3099}", "\u{309A}", "\u{3099}\u{3099}", "\u{3099}\u{301}", "\u{302A}", "\u{302B}", "\u{302C}", "\u{302D}",
+                     "\u{302A}\u{302B}"].map { letter + $0 }, name)
+    }
+
+    /// Compares texts that a font has all the characters of with Core Text's.
+    private func compare(_ texts: [String], _ name: String) throws {
+        let font = CTFontCreateWithName(name as CFString, 100, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let face = try #require((0 ..< 40).lazy.compactMap { try? FontFace(path: url.path, index: $0) }.first { $0.tables.postScriptName == name })
+        for text in texts where text.unicodeScalars.allSatisfy({ face.glyph(for: $0) != nil }) {
+            let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary))
+            let styled = StyledText(text, style: TextStyle(font: Font(face: face, size: 100)))
+            let ours = Typesetter(styled, shaper: TextShaper(fallback: FallbackList([]))).line(styled.units.indices)
+            let glyphs = ours.runs.flatMap { placed in
+                zip(placed.run.glyphs, placed.run.positions).map { PlacedGlyph(font: name, id: $0.id, stringIndex: $0.stringIndex, x: placed.x + $1.x, y: $1.y) }
+            }
+            CoreTextTests.compare(ShapedLine(glyphs: glyphs, width: ours.width), CoreTextLine.describe(line), "\(name) \(text.unicodeScalars.map(\.value))")
+        }
+    }
+
+    /// A line that starts between a letter and its accent is set as if the text started there. It is broken by that width only if the two are one glyph.
+    @Test(arguments: ["Helvetica", "Times-Roman", "Menlo-Regular", "Georgia", "Verdana", "ArialMT"],
+          ["AV\u{301}A", "x\u{301}A", "i\u{327}A", "V\u{301}", "xx\u{301} AVAV A", "e\u{301}VAVA", "A\u{301}VAV\u{301}A", "e\u{301}A\tVA"])
+    func linesFromAccentsAsCoreText(name: String, text: String) throws {
+        let font = CTFontCreateWithName(name as CFString, 100, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let index = (0 ..< 40).first { (try? FontFace(path: url.path, index: $0))?.tables.name(6)?.string == name }
+        let face = try FontFace(path: url.path, index: #require(index))
+        guard text.unicodeScalars.allSatisfy({ face.glyph(for: $0) != nil }) else { return }
+        let string = CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary)
+        let theirs = CTTypesetterCreateWithAttributedString(string!), count = text.utf16.count
+        let ours = Typesetter(StyledText(text, style: TextStyle(font: Font(face: face, size: 100))), shaper: TextShaper(fallback: FallbackList([])))
+        let start = try #require(Array(text.utf16).firstIndex { 0x300 ..< 0x370 ~= $0 })
+        for end in start + 1 ... count {
+            let line = ours.line(start ..< end)
+            let glyphs = line.runs.flatMap { placed in
+                zip(placed.run.glyphs, placed.run.positions).map { PlacedGlyph(font: name, id: $0.id, stringIndex: $0.stringIndex, x: placed.x + $1.x, y: $1.y) }
+            }
+            CoreTextTests.compare(ShapedLine(glyphs: glyphs, width: line.width), CoreTextLine.describe(CTTypesetterCreateLine(theirs, CFRange(location: start, length: end - start))),
+                                  "\(name) \(text.unicodeScalars.map(\.value)) \(end)")
+        }
+        for width in stride(from: 5.0, to: 400, by: 13) {
+            #expect(ours.lineBreak(from: start, width: width) == start + CTTypesetterSuggestLineBreak(theirs, start, width), "\(name) \(width)")
+        }
+    }
     #endif
 }
 #endif

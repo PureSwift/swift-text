@@ -46,6 +46,8 @@ public final class Typesetter: Sendable {
 
     /// Whether the glyphs beside a split before each unit might differ if each side were shaped alone.
     private let isUnsafe: [Bool]
+    /// Whether each unit has a glyph of its own, which the later ones of a ligature don't.
+    private let hasGlyph: [Bool]
 
     /// - Parameters:
     ///   - direction: The direction of the text's paragraphs.
@@ -75,7 +77,9 @@ public final class Typesetter: Sendable {
         var canSplit = [Bool](repeating: false, count: count + 1)
         canSplit[count] = true
         var isUnsafe = [Bool](repeating: false, count: count + 1)
+        var hasGlyph = [Bool](repeating: false, count: count)
         for run in runs {
+            for glyph in run.glyphs { hasGlyph[glyph.stringIndex] = true }
             for glyph in run.glyphs where text.units[glyph.stringIndex] != 0x09 || run.style.box != nil {
                 widths[glyph.stringIndex] += glyph.advance
                 if glyph.isUnsafeToBreak { isUnsafe[glyph.stringIndex] = true }
@@ -84,6 +88,7 @@ public final class Typesetter: Sendable {
         }
         self.canSplit = canSplit
         self.isUnsafe = isUnsafe
+        self.hasGlyph = hasGlyph
         var total = 0.0
         advances = [0] + widths.map { width in
             total += width
@@ -197,7 +202,35 @@ public final class Typesetter: Sendable {
 
     /// - Parameter offset: How far the text starts from where its line's tab stops are measured.
     private func width(of range: Range<Int>, offset: Double) -> Double {
-        tabWidths(in: range, offset: offset).reduce(advances[range.upperBound] - advances[range.lowerBound]) { $0 + $1.width }
+        let width = advances[range.upperBound] - advances[range.lowerBound]
+        guard let tab = firstTab(in: range) else { return width + addedWidth(of: range) }
+        let added = addedWidth(of: range.lowerBound ..< tab)
+        return tabWidths(in: range, offset: offset + added).reduce(width + added) { $0 + $1.width }
+    }
+
+    private func firstTab(in range: Range<Int>) -> Int? {
+        let number = tabs.partitioningIndex { $0 >= range.lowerBound }
+        return number < tabs.count && tabs[number] < range.upperBound ? tabs[number] : nil
+    }
+
+    /// How much wider a line is that starts in a ligature, or a letter with its accent in one glyph, for the other glyphs that draw the rest of it.
+    ///
+    /// QUIRK: A line that starts at an accent with a glyph of its own is broken as if that had no more room than after its letter, though it may have.
+    /// Observed on macOS 27.0.1 with 17 strings in nine fonts; `AccentTests` pins it.
+    private func addedWidth(of range: Range<Int>) -> Double {
+        guard !range.isEmpty, !hasGlyph[range.lowerBound] else { return 0 }
+        var item = items[items.partitioningIndex { $0.range.upperBound > range.lowerBound }]
+        guard item.range.lowerBound < range.lowerBound, item.style.box == nil else { return 0 }
+        item.range = range.clamped(to: item.range)
+        return shaper.shape(item, of: text, within: range.lowerBound ..< text.units.count).width - (advances[item.range.upperBound] - advances[range.lowerBound])
+    }
+
+    // QUIRK: A line that starts between a letter and its accent is set as if the text started there: the accent has the room it has by itself. Observed on
+    // macOS 27.0.1 with 11 strings in nine fonts; `AccentTests` pins it.
+    /// Whether a line from an index on starts with an accent or other mark of a letter before it.
+    private func startsWithinCharacter(_ index: Int) -> Bool {
+        index > 0 && index < text.units.count && !startsCharacter[index]
+            && [.nonspacingMark, .enclosingMark, .spacingMark].contains(Unicode.Scalar(text.units[index])?.properties.generalCategory)
     }
 
     /// The tabs in a line, each with the room it takes.
@@ -268,6 +301,7 @@ public final class Typesetter: Sendable {
         var run: GlyphRun
         /// Whether it is of a token, for text that is left out.
         var isToken = false
+        var tokenCarets = PlacedRun.TokenCarets.letters(isRightToLeft: false)
     }
 
     /// The runs of a line, in the order of the text.
@@ -286,8 +320,11 @@ public final class Typesetter: Sendable {
                 start = end
             }
         }
+        guard let tab = firstTab(in: range) else { return parts }
+        // What is before the first may be wider than in the whole text, if the line starts in a ligature or at an accent.
+        let place = parts.reduce(0) { sum, part in part.glyphs.reduce(sum) { $1.stringIndex < tab ? $0 + $1.advance : $0 } }
         var number = 0
-        for (index, width) in tabWidths(in: range, offset: offset) {
+        for (index, width) in tabWidths(in: range, offset: offset + place - (advances[tab] - advances[range.lowerBound])) {
             while parts[number].range.upperBound <= index { number += 1 }
             for position in parts[number].glyphs.indices where parts[number].glyphs[position].stringIndex == index {
                 parts[number].glyphs[position].advance = width
@@ -297,7 +334,9 @@ public final class Typesetter: Sendable {
     }
 
     /// Puts a line's runs in order.
-    private func line(_ range: Range<Int>, of parts: [LinePart]) -> Line {
+    ///
+    /// - Parameter omitted: How many units before the line's end its last caret is.
+    private func line(_ range: Range<Int>, of parts: [LinePart], omitted: Int = 0) -> Line {
         let baseLevel = directions.paragraphLevel(at: range.lowerBound)
         let order = BidiAlgorithm.visualOrder(of: parts.map(\.run.level))
         let content = contentEnd(of: range)
@@ -309,9 +348,9 @@ public final class Typesetter: Sendable {
         var x = baseLevel % 2 == 1 ? -trailing : 0
         let placed = order.map { index in
             defer { x += parts[index].run.width }
-            return PlacedRun(run: parts[index].run, x: x, isToken: parts[index].isToken)
+            return PlacedRun(run: parts[index].run, x: x, isToken: parts[index].isToken, tokenCarets: parts[index].tokenCarets)
         }
-        return Line(range: range, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing,
+        return Line(range: range, omitted: omitted, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing,
                     characters: range.filter { startsCharacter[$0] }, units: Array(text.units[range]))
     }
 
@@ -332,7 +371,7 @@ public final class Typesetter: Sendable {
         let line = line(range, offset: offset)
         guard line.width > width + Self.slack else { return line }
         if line.width <= width + line.trailingWhitespaceWidth + Self.slack {
-            return self.line(range.lowerBound ..< contentEnd(of: range), offset: offset)
+            return self.line(range, of: parts(of: range.lowerBound ..< contentEnd(of: range), offset: offset).map { LinePart(run: $0) })
         }
         // Spaces at its end take no room.
         let room = width + line.trailingWhitespaceWidth - (token?.width ?? 0) + Self.slack
@@ -359,28 +398,36 @@ public final class Typesetter: Sendable {
         let cut = truncation == .start ? left.upperBound - 1 : left.lowerBound
         let level = range.contains(cut) ? directions.levels(inLine: range)[cut] : directions.paragraphLevel(at: range.lowerBound)
         var start = truncation == .start ? left.lowerBound : contentEnd(of: range.lowerBound ..< left.lowerBound)
+        let omitted = left.lowerBound - start
         // No part of a ligature stays.
         while start > range.lowerBound, !canSplit[start] { start -= 1 }
         var end = left.upperBound
         while truncation != .end, end < range.upperBound, isSpace(end) { end += 1 }
         while end < range.upperBound, !canSplit[end] { end += 1 }
         left = start ..< end
+        // Spaces at the line's end aren't of the token, unless it is there.
+        let tokenEnd = truncation != .end && end == range.upperBound ? max(contentEnd(of: range), start + 1) : end
 
+        let way = truncation == .middle ? token?.isRightToLeft == true : level % 2 == 1
+        let starts = (token?.runs ?? []).map(\.run.range.lowerBound).sorted()
         let tokens = (token?.runs ?? []).map { placed in
             let run = placed.run
+            // Each run of it is for a part of what was left out, and the last for the rest.
+            func place(_ index: Int) -> Int { max(left.lowerBound, min(left.lowerBound + index - (token?.range.lowerBound ?? 0), tokenEnd - 1)) }
+            let own = place(run.range.lowerBound), next = starts.first { $0 > run.range.lowerBound }.map(place) ?? tokenEnd
             let glyphs = run.glyphs.map { glyph in
-                let index = left.lowerBound + glyph.stringIndex - (token?.range.lowerBound ?? 0)
-                return Glyph(id: glyph.id, stringIndex: max(left.lowerBound, min(index, left.upperBound - 1)),
-                             advance: glyph.advance, offset: glyph.offset, isUnsafeToBreak: false, addedRoom: glyph.addedRoom)
+                Glyph(id: glyph.id, stringIndex: place(glyph.stringIndex), advance: glyph.advance, offset: glyph.offset, isUnsafeToBreak: false,
+                      addedRoom: glyph.addedRoom)
             }
-            return LinePart(run: GlyphRun(range: left, style: run.style, font: run.font, script: run.script, level: level,
-                                          glyphs: glyphs), isToken: true)
+            return LinePart(run: GlyphRun(range: own ..< max(own + 1, next), style: run.style, font: run.font, script: run.script, level: level,
+                                          glyphs: glyphs), isToken: true,
+                            tokenCarets: run.isRightToLeft == way ? .letters(isRightToLeft: way) : .whole(isRightToLeft: way))
         }
         var all = parts(of: range.lowerBound ..< left.lowerBound, offset: offset).map { LinePart(run: $0) }
         // The token's runs are in order already.
         all += level % 2 == 1 ? tokens.reversed() : tokens
         all += parts(of: left.upperBound ..< range.upperBound, offset: offset).map { LinePart(run: $0) }
-        return self.line(range, of: all)
+        return self.line(range, of: all, omitted: omitted)
     }
 
     /// A line too long for `width` with an ellipsis in place of what doesn't fit, in the style of the text
@@ -425,6 +472,9 @@ public final class Typesetter: Sendable {
         var item = item
         item.range = range
         item.level = level
+        if startsWithinCharacter(range.lowerBound), level == run.level {
+            return shaper.shape(item, of: text, within: range.lowerBound ..< text.units.count)
+        }
         let startsInside = range.lowerBound > run.range.lowerBound, endsInside = range.upperBound < run.range.upperBound
         guard level == run.level, !startsInside || canSplit[range.lowerBound], !endsInside || canSplit[range.upperBound] else {
             // Each side of a ligature is shaped as if the other weren't there.

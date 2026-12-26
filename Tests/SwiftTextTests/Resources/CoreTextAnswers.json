@@ -51797,6 +51797,821 @@
     },
     {
       "setting" : {
+        "ascent" : 137.3992919921875,
+        "breaks" : [
+          [
+            1,
+            2,
+            3,
+            4
+          ],
+          [
+            1,
+            2,
+            3,
+            4
+          ],
+          [
+            1,
+            2,
+            3,
+            4
+          ],
+          [
+            1,
+            3,
+            4
+          ],
+          [
+            1,
+            3,
+            4
+          ],
+          [
+            1,
+            3,
+            4
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 0
+          },
+          {
+            "index" : 3,
+            "isLeading" : true,
+            "x" : 98.4
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 98.4
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 308.3
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 308.3
+          },
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 386.70000000000005
+          }
+        ],
+        "descent" : 73.8006591796875,
+        "justified" : [
+
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 109,
+              "stringIndex" : 3,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 96,
+              "stringIndex" : 1,
+              "x" : 148.4,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 208.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 233.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 258.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 283.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 137,
+              "stringIndex" : 0,
+              "x" : 308.3,
+              "y" : 0
+            }
+          ],
+          "width" : 486.70000000000005
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansArabic-Subset",
+        "justified" : [
+
+        ],
+        "kerning" : 100,
+        "offset" : 0,
+        "text" : "سلام",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 137.3992919921875,
+        "breaks" : [
+          [
+            1,
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            1,
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            1,
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            1,
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            1,
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            1,
+            2,
+            4,
+            5,
+            6
+          ],
+          [
+            2,
+            4,
+            6
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 5,
+            "isLeading" : false,
+            "x" : 0
+          },
+          {
+            "index" : 5,
+            "isLeading" : true,
+            "x" : 179.1
+          },
+          {
+            "index" : 4,
+            "isLeading" : false,
+            "x" : 179.1
+          },
+          {
+            "index" : 4,
+            "isLeading" : true,
+            "x" : 281
+          },
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 281
+          },
+          {
+            "index" : 3,
+            "isLeading" : true,
+            "x" : 457
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 457
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 791.3
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 791.3
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 975.5999999999999
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 975.5999999999999
+          },
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 1002.4999999999999
+          }
+        ],
+        "descent" : 73.8006591796875,
+        "justified" : [
+
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 7,
+              "stringIndex" : 5,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 5,
+              "x" : 29.099999999999994,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 5,
+              "x" : 54.099999999999994,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 5,
+              "x" : 79.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 5,
+              "x" : 104.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 5,
+              "x" : 129.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 5,
+              "x" : 154.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 21,
+              "stringIndex" : 4,
+              "x" : 179.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 1,
+              "stringIndex" : 3,
+              "x" : 356,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 20,
+              "stringIndex" : 2,
+              "x" : 532,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 641.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 666.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 691.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 716.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 741.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 766.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 22,
+              "stringIndex" : 1,
+              "x" : 791.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 825.5999999999999,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 850.5999999999999,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 875.5999999999999,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 900.5999999999999,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 925.5999999999999,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 1,
+              "x" : 950.5999999999999,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 21,
+              "stringIndex" : 0,
+              "x" : 975.5999999999999,
+              "y" : 0
+            }
+          ],
+          "width" : 1152.5
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansArabic-Subset",
+        "justified" : [
+
+        ],
+        "kerning" : 150,
+        "offset" : 0,
+        "text" : "ببب با",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 137.3992919921875,
+        "breaks" : [
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 0
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 94.30000000000001
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 94.30000000000001
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 98.60000000000002
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 98.60000000000002
+          },
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 110.50000000000003
+          }
+        ],
+        "descent" : 73.8006591796875,
+        "justified" : [
+
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 20,
+              "stringIndex" : 2,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 22,
+              "stringIndex" : 1,
+              "x" : 79.30000000000001,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 21,
+              "stringIndex" : 0,
+              "x" : 83.60000000000002,
+              "y" : 0
+            }
+          ],
+          "width" : 80.50000000000003
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansArabic-Subset",
+        "justified" : [
+
+        ],
+        "kerning" : -30,
+        "offset" : 0,
+        "text" : "ببب",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 137.3992919921875,
+        "breaks" : [
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            2,
+            4,
+            5
+          ],
+          [
+            2,
+            4,
+            5
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 4,
+            "isLeading" : false,
+            "x" : 0
+          },
+          {
+            "index" : 4,
+            "isLeading" : true,
+            "x" : 309.3
+          },
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 309.3
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 543.6
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 543.6
+          },
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 770.5
+          }
+        ],
+        "descent" : 73.8006591796875,
+        "justified" : [
+
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 20,
+              "stringIndex" : 4,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 109.30000000000001,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 134.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 159.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 184.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 209.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 234.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 259.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 4,
+              "x" : 284.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 47,
+              "stringIndex" : 3,
+              "x" : 308.6,
+              "y" : -17.5
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 22,
+              "stringIndex" : 2,
+              "x" : 309.3,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 343.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 368.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 393.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 418.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 443.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 468.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 493.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 83,
+              "stringIndex" : 2,
+              "x" : 518.6,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 47,
+              "stringIndex" : 1,
+              "x" : 540.1,
+              "y" : -5.4
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 21,
+              "stringIndex" : 0,
+              "x" : 543.6,
+              "y" : 0
+            }
+          ],
+          "width" : 770.5
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansArabic-Subset",
+        "justified" : [
+
+        ],
+        "kerning" : 200,
+        "offset" : 0,
+        "text" : "بَبَب",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
         "ascent" : 96.875,
         "breaks" : [
           [
@@ -69204,6 +70019,2622 @@
         ],
         "offset" : 0,
         "text" : "a\tb c",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 96.875,
+        "breaks" : [
+          [
+            1,
+            2,
+            4,
+            5,
+            7,
+            8,
+            10,
+            12,
+            13,
+            14,
+            15
+          ],
+          [
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            13,
+            14,
+            15
+          ],
+          [
+            2,
+            4,
+            7,
+            10,
+            12,
+            14,
+            15
+          ],
+          [
+            2,
+            4,
+            7,
+            10,
+            13,
+            15
+          ],
+          [
+            4,
+            8,
+            10,
+            13,
+            15
+          ],
+          [
+            4,
+            10,
+            15
+          ],
+          [
+            4,
+            10,
+            15
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 0
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 64.55078125
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 64.55078125
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 123.681640625
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 123.681640625
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 181.982421875
+          },
+          {
+            "index" : 3,
+            "isLeading" : true,
+            "x" : 181.982421875
+          },
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 210.107421875
+          },
+          {
+            "index" : 4,
+            "isLeading" : true,
+            "x" : 210.107421875
+          },
+          {
+            "index" : 4,
+            "isLeading" : false,
+            "x" : 271.337890625
+          },
+          {
+            "index" : 5,
+            "isLeading" : true,
+            "x" : 271.337890625
+          },
+          {
+            "index" : 5,
+            "isLeading" : false,
+            "x" : 330.46875
+          },
+          {
+            "index" : 6,
+            "isLeading" : true,
+            "x" : 330.46875
+          },
+          {
+            "index" : 6,
+            "isLeading" : false,
+            "x" : 354.6875
+          },
+          {
+            "index" : 7,
+            "isLeading" : true,
+            "x" : 354.6875
+          },
+          {
+            "index" : 7,
+            "isLeading" : false,
+            "x" : 411.81640625
+          },
+          {
+            "index" : 8,
+            "isLeading" : true,
+            "x" : 411.81640625
+          },
+          {
+            "index" : 8,
+            "isLeading" : false,
+            "x" : 466.69921875
+          },
+          {
+            "index" : 9,
+            "isLeading" : true,
+            "x" : 466.69921875
+          },
+          {
+            "index" : 9,
+            "isLeading" : false,
+            "x" : 494.82421875
+          },
+          {
+            "index" : 10,
+            "isLeading" : true,
+            "x" : 494.82421875
+          },
+          {
+            "index" : 10,
+            "isLeading" : false,
+            "x" : 556.0546875
+          },
+          {
+            "index" : 11,
+            "isLeading" : true,
+            "x" : 556.0546875
+          },
+          {
+            "index" : 11,
+            "isLeading" : false,
+            "x" : 592.87109375
+          },
+          {
+            "index" : 12,
+            "isLeading" : true,
+            "x" : 592.87109375
+          },
+          {
+            "index" : 12,
+            "isLeading" : false,
+            "x" : 651.0986328125
+          },
+          {
+            "index" : 13,
+            "isLeading" : true,
+            "x" : 651.0986328125
+          },
+          {
+            "index" : 13,
+            "isLeading" : false,
+            "x" : 732.03125
+          },
+          {
+            "index" : 14,
+            "isLeading" : true,
+            "x" : 732.03125
+          },
+          {
+            "index" : 14,
+            "isLeading" : false,
+            "x" : 791.11328125
+          }
+        ],
+        "descent" : 24.12109375,
+        "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 55.95703125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 106.494140625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 164.794921875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 105.33203125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 157.96875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 208.505859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 224.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 272.666015625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 327.548828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 268.0859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 320.72265625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 348.115234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 397.67578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 470.91796875,
+                "y" : 0
+              }
+            ],
+            "width" : 530
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 55.95703125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 106.494140625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 164.794921875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 115.33203125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 167.96875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 218.505859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 234.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 282.666015625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 337.548828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 288.0859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 340.72265625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 368.115234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 417.67578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 490.91796875,
+                "y" : 0
+              }
+            ],
+            "width" : 550
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 22,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 40,
+                "stringIndex" : 1,
+                "x" : 55.95703125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 34,
+                "stringIndex" : 2,
+                "x" : 106.494140625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 3,
+                "x" : 164.794921875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 52,
+                "stringIndex" : 4,
+                "x" : 120.33203125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 57,
+                "stringIndex" : 5,
+                "x" : 172.96875,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 41,
+                "stringIndex" : 6,
+                "x" : 223.505859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 32,
+                "stringIndex" : 7,
+                "x" : 239.130859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 45,
+                "stringIndex" : 8,
+                "x" : 287.666015625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 330,
+                "stringIndex" : 9,
+                "x" : 342.548828125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 31,
+                "stringIndex" : 10,
+                "x" : 298.0859375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 53,
+                "stringIndex" : 11,
+                "x" : 350.72265625,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 50,
+                "stringIndex" : 12,
+                "x" : 378.115234375,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 60,
+                "stringIndex" : 13,
+                "x" : 427.67578125,
+                "y" : 0
+              },
+              {
+                "font" : "Inter-Regular-Shaping",
+                "id" : 49,
+                "stringIndex" : 14,
+                "x" : 500.91796875,
+                "y" : 0
+              }
+            ],
+            "width" : 560
+          }
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 22,
+              "stringIndex" : 0,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 40,
+              "stringIndex" : 1,
+              "x" : 64.55078125,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 34,
+              "stringIndex" : 2,
+              "x" : 123.681640625,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 330,
+              "stringIndex" : 3,
+              "x" : 181.982421875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 52,
+              "stringIndex" : 4,
+              "x" : 210.107421875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 57,
+              "stringIndex" : 5,
+              "x" : 271.337890625,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 41,
+              "stringIndex" : 6,
+              "x" : 330.46875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 32,
+              "stringIndex" : 7,
+              "x" : 354.6875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 45,
+              "stringIndex" : 8,
+              "x" : 411.81640625,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 330,
+              "stringIndex" : 9,
+              "x" : 466.69921875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 31,
+              "stringIndex" : 10,
+              "x" : 494.82421875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 53,
+              "stringIndex" : 11,
+              "x" : 556.0546875,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 50,
+              "stringIndex" : 12,
+              "x" : 592.041015625,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 60,
+              "stringIndex" : 13,
+              "x" : 650.1953125,
+              "y" : 0
+            },
+            {
+              "font" : "Inter-Regular-Shaping",
+              "id" : 49,
+              "stringIndex" : 14,
+              "x" : 732.03125,
+              "y" : 0
+            }
+          ],
+          "width" : 791.11328125
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "Inter-Regular-Shaping",
+        "justified" : [
+          {
+            "factor" : 1,
+            "width" : 530
+          },
+          {
+            "factor" : 1,
+            "width" : 550
+          },
+          {
+            "factor" : 1,
+            "width" : 560
+          }
+        ],
+        "offset" : 0,
+        "text" : "The quick brown",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 137.3992919921875,
+        "breaks" : [
+          [
+            1,
+            3,
+            4
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            4
+          ],
+          [
+            4
+          ],
+          [
+            4
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 0
+          },
+          {
+            "index" : 3,
+            "isLeading" : true,
+            "x" : 48.400000000000006
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 48.400000000000006
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 78.4
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 78.4
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 108.30000000000001
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 108.30000000000001
+          },
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 186.70000000000002
+          }
+        ],
+        "descent" : 73.8006591796875,
+        "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 109,
+                "stringIndex" : 3,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 96,
+                "stringIndex" : 1,
+                "x" : 48.400000000000006,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 108.30000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 130.96,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 153.62,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 176.28,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 198.94,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 137,
+                "stringIndex" : 0,
+                "x" : 221.6,
+                "y" : 0
+              }
+            ],
+            "width" : 300
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 109,
+                "stringIndex" : 3,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 96,
+                "stringIndex" : 1,
+                "x" : 48.400000000000006,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 108.29999999999998,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 134.4083333333333,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 160.51666666666662,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 186.62499999999994,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 212.73333333333326,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 238.84166666666658,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 264.94999999999993,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 291.0583333333333,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 317.16666666666663,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 343.275,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 369.3833333333333,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 395.4916666666667,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 137,
+                "stringIndex" : 0,
+                "x" : 421.6,
+                "y" : 0
+              }
+            ],
+            "width" : 500.00000000000017
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 109,
+                "stringIndex" : 3,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 96,
+                "stringIndex" : 1,
+                "x" : 48.400000000000006,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 108.29999999999998,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 134.7185185185185,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 161.137037037037,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 187.55555555555551,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 213.97407407407403,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 240.39259259259254,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 266.8111111111111,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 293.2296296296296,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 319.6481481481481,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 346.0666666666666,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 372.4851851851851,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 398.9037037037036,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 425.32222222222214,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 451.74074074074065,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 478.15925925925916,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 504.57777777777767,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 530.9962962962962,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 557.4148148148148,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 583.8333333333334,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 610.2518518518519,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 636.6703703703705,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 663.0888888888891,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 689.5074074074076,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 715.9259259259262,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 742.3444444444448,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 768.7629629629633,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 795.1814814814819,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 137,
+                "stringIndex" : 0,
+                "x" : 821.6000000000005,
+                "y" : 0
+              }
+            ],
+            "width" : 900.0000000000007
+          }
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 109,
+              "stringIndex" : 3,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 96,
+              "stringIndex" : 1,
+              "x" : 48.400000000000006,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 137,
+              "stringIndex" : 0,
+              "x" : 108.30000000000001,
+              "y" : 0
+            }
+          ],
+          "width" : 186.70000000000002
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansArabic-Subset",
+        "justified" : [
+          {
+            "factor" : 1,
+            "width" : 300
+          },
+          {
+            "factor" : 1,
+            "width" : 500
+          },
+          {
+            "factor" : 1,
+            "width" : 900
+          }
+        ],
+        "offset" : 0,
+        "text" : "سلام",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 137.3992919921875,
+        "breaks" : [
+          [
+            1,
+            3,
+            5,
+            7,
+            8
+          ],
+          [
+            1,
+            5,
+            7,
+            8
+          ],
+          [
+            3,
+            5,
+            7,
+            8
+          ],
+          [
+            3,
+            5,
+            8
+          ],
+          [
+            5,
+            8
+          ],
+          [
+            5,
+            8
+          ],
+          [
+            8
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 7,
+            "isLeading" : false,
+            "x" : 0
+          },
+          {
+            "index" : 7,
+            "isLeading" : true,
+            "x" : 109.30000000000001
+          },
+          {
+            "index" : 6,
+            "isLeading" : false,
+            "x" : 109.30000000000001
+          },
+          {
+            "index" : 6,
+            "isLeading" : true,
+            "x" : 143.60000000000002
+          },
+          {
+            "index" : 5,
+            "isLeading" : false,
+            "x" : 143.60000000000002
+          },
+          {
+            "index" : 5,
+            "isLeading" : true,
+            "x" : 170.50000000000003
+          },
+          {
+            "index" : 4,
+            "isLeading" : false,
+            "x" : 170.50000000000003
+          },
+          {
+            "index" : 4,
+            "isLeading" : true,
+            "x" : 196.50000000000003
+          },
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 196.50000000000003
+          },
+          {
+            "index" : 3,
+            "isLeading" : true,
+            "x" : 244.90000000000003
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 244.90000000000003
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 274.90000000000003
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 274.90000000000003
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 304.80000000000007
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 304.80000000000007
+          },
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 383.20000000000005
+          }
+        ],
+        "descent" : 73.8006591796875,
+        "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 20,
+                "stringIndex" : 7,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 109.30000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 128.23333333333332,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 147.16666666666663,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 22,
+                "stringIndex" : 6,
+                "x" : 166.09999999999994,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 200.39999999999995,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 227.0666666666666,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 253.73333333333326,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 21,
+                "stringIndex" : 5,
+                "x" : 280.3999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 1,
+                "stringIndex" : 4,
+                "x" : 307.2999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 109,
+                "stringIndex" : 3,
+                "x" : 333.2999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 96,
+                "stringIndex" : 1,
+                "x" : 381.69999999999993,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 441.5999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 468.2666666666666,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 494.9333333333333,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 137,
+                "stringIndex" : 0,
+                "x" : 521.5999999999999,
+                "y" : 0
+              }
+            ],
+            "width" : 599.9999999999997
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 20,
+                "stringIndex" : 7,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 109.30000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 134.98000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 160.66000000000003,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 186.34000000000003,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 212.02000000000004,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 237.70000000000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 263.38000000000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 289.06000000000006,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 314.74000000000007,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 340.4200000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 22,
+                "stringIndex" : 6,
+                "x" : 366.1000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 400.4000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 427.0666666666668,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 453.73333333333346,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 21,
+                "stringIndex" : 5,
+                "x" : 480.40000000000015,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 1,
+                "stringIndex" : 4,
+                "x" : 507.3000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 109,
+                "stringIndex" : 3,
+                "x" : 533.3000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 96,
+                "stringIndex" : 1,
+                "x" : 581.7000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 641.6000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 668.2666666666668,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 694.9333333333334,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 137,
+                "stringIndex" : 0,
+                "x" : 721.6,
+                "y" : 0
+              }
+            ],
+            "width" : 799.9999999999993
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 20,
+                "stringIndex" : 7,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 109.29999999999995,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 135.57199999999995,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 161.84399999999994,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 188.11599999999993,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 214.38799999999992,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 240.6599999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 266.9319999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 293.2039999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 319.4759999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 345.7479999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 372.01999999999987,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 398.29199999999986,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 424.56399999999985,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 450.83599999999984,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 477.10799999999983,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 503.3799999999998,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 529.6519999999998,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 555.9239999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 582.1959999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 608.468,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 634.74,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 661.0120000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 687.2840000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 713.5560000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 7,
+                "x" : 739.8280000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 22,
+                "stringIndex" : 6,
+                "x" : 766.1000000000003,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 800.4000000000003,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 827.066666666667,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 6,
+                "x" : 853.7333333333336,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 21,
+                "stringIndex" : 5,
+                "x" : 880.4000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 1,
+                "stringIndex" : 4,
+                "x" : 907.3000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 109,
+                "stringIndex" : 3,
+                "x" : 933.3000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 96,
+                "stringIndex" : 1,
+                "x" : 981.7000000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 1041.6000000000001,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 1068.2666666666669,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 83,
+                "stringIndex" : 1,
+                "x" : 1094.9333333333336,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansArabic-Subset",
+                "id" : 137,
+                "stringIndex" : 0,
+                "x" : 1121.6000000000004,
+                "y" : 0
+              }
+            ],
+            "width" : 1200.000000000001
+          }
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 20,
+              "stringIndex" : 7,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 22,
+              "stringIndex" : 6,
+              "x" : 109.30000000000001,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 21,
+              "stringIndex" : 5,
+              "x" : 143.60000000000002,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 1,
+              "stringIndex" : 4,
+              "x" : 170.50000000000003,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 109,
+              "stringIndex" : 3,
+              "x" : 196.50000000000003,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 96,
+              "stringIndex" : 1,
+              "x" : 244.90000000000003,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansArabic-Subset",
+              "id" : 137,
+              "stringIndex" : 0,
+              "x" : 304.80000000000007,
+              "y" : 0
+            }
+          ],
+          "width" : 383.20000000000005
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansArabic-Subset",
+        "justified" : [
+          {
+            "factor" : 1,
+            "width" : 600
+          },
+          {
+            "factor" : 1,
+            "width" : 800
+          },
+          {
+            "factor" : 1,
+            "width" : 1200
+          }
+        ],
+        "offset" : 0,
+        "text" : "سلام ببب",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 89.599609375,
+        "breaks" : [
+          [
+            1,
+            2,
+            7,
+            9,
+            13
+          ],
+          [
+            2,
+            7,
+            9,
+            13
+          ],
+          [
+            2,
+            7,
+            9,
+            13
+          ],
+          [
+            2,
+            7,
+            9,
+            13
+          ],
+          [
+            7,
+            13
+          ],
+          [
+            7,
+            13
+          ],
+          [
+            13
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 0
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 55.5
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 55.5
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 115.30000000000001
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 115.30000000000001
+          },
+          {
+            "index" : 3,
+            "isLeading" : false,
+            "x" : 154.20000000000002
+          },
+          {
+            "index" : 4,
+            "isLeading" : true,
+            "x" : 154.20000000000002
+          },
+          {
+            "index" : 5,
+            "isLeading" : false,
+            "x" : 211.20000000000002
+          },
+          {
+            "index" : 6,
+            "isLeading" : true,
+            "x" : 211.20000000000002
+          },
+          {
+            "index" : 6,
+            "isLeading" : false,
+            "x" : 237.20000000000002
+          },
+          {
+            "index" : 7,
+            "isLeading" : true,
+            "x" : 237.20000000000002
+          },
+          {
+            "index" : 8,
+            "isLeading" : false,
+            "x" : 316.20000000000005
+          },
+          {
+            "index" : 9,
+            "isLeading" : true,
+            "x" : 316.20000000000005
+          },
+          {
+            "index" : 10,
+            "isLeading" : false,
+            "x" : 349.55000000000007
+          },
+          {
+            "index" : 11,
+            "isLeading" : true,
+            "x" : 349.55000000000007
+          },
+          {
+            "index" : 12,
+            "isLeading" : false,
+            "x" : 426.1
+          }
+        ],
+        "descent" : 40.80047607421875,
+        "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 71,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 76,
+                "stringIndex" : 1,
+                "x" : 84.40625,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 161,
+                "stringIndex" : 2,
+                "x" : 173.1125,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 67,
+                "stringIndex" : 4,
+                "x" : 212.01250000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 36,
+                "stringIndex" : 5,
+                "x" : 269.01250000000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 1,
+                "stringIndex" : 6,
+                "x" : 283.46562500000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 446,
+                "stringIndex" : 8,
+                "x" : 482.19374999999997,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 84,
+                "stringIndex" : 7,
+                "x" : 508.09374999999994,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 150,
+                "stringIndex" : 9,
+                "x" : 590.0999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 69,
+                "stringIndex" : 11,
+                "x" : 620.9999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 29,
+                "stringIndex" : 12,
+                "x" : 674.0999999999999,
+                "y" : 0
+              }
+            ],
+            "width" : 700
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 71,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 76,
+                "stringIndex" : 1,
+                "x" : 84.40625,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 161,
+                "stringIndex" : 2,
+                "x" : 173.1125,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 67,
+                "stringIndex" : 4,
+                "x" : 212.01250000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 36,
+                "stringIndex" : 5,
+                "x" : 269.01250000000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 1,
+                "stringIndex" : 6,
+                "x" : 283.46562500000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 446,
+                "stringIndex" : 8,
+                "x" : 682.1937499999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 84,
+                "stringIndex" : 7,
+                "x" : 708.0937499999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 150,
+                "stringIndex" : 9,
+                "x" : 790.0999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 69,
+                "stringIndex" : 11,
+                "x" : 820.9999999999999,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 29,
+                "stringIndex" : 12,
+                "x" : 874.0999999999999,
+                "y" : 0
+              }
+            ],
+            "width" : 900
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 71,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 76,
+                "stringIndex" : 1,
+                "x" : 84.40625,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 161,
+                "stringIndex" : 2,
+                "x" : 173.1125,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 67,
+                "stringIndex" : 4,
+                "x" : 212.01250000000002,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 36,
+                "stringIndex" : 5,
+                "x" : 269.01250000000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 1,
+                "stringIndex" : 6,
+                "x" : 283.46562500000005,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 446,
+                "stringIndex" : 8,
+                "x" : 1082.19375,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 84,
+                "stringIndex" : 7,
+                "x" : 1108.09375,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 150,
+                "stringIndex" : 9,
+                "x" : 1190.1,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 69,
+                "stringIndex" : 11,
+                "x" : 1221,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansDevanagari-Subset",
+                "id" : 29,
+                "stringIndex" : 12,
+                "x" : 1274.1,
+                "y" : 0
+              }
+            ],
+            "width" : 1300
+          }
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 71,
+              "stringIndex" : 0,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 76,
+              "stringIndex" : 1,
+              "x" : 55.5,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 161,
+              "stringIndex" : 2,
+              "x" : 115.30000000000001,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 67,
+              "stringIndex" : 4,
+              "x" : 154.20000000000002,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 36,
+              "stringIndex" : 5,
+              "x" : 211.20000000000002,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 1,
+              "stringIndex" : 6,
+              "x" : 211.20000000000002,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 446,
+              "stringIndex" : 8,
+              "x" : 237.20000000000002,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 84,
+              "stringIndex" : 7,
+              "x" : 263.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 150,
+              "stringIndex" : 9,
+              "x" : 316.20000000000005,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 69,
+              "stringIndex" : 11,
+              "x" : 347.1,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansDevanagari-Subset",
+              "id" : 29,
+              "stringIndex" : 12,
+              "x" : 400.20000000000005,
+              "y" : 0
+            }
+          ],
+          "width" : 426.1000000000001
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : false,
+        "font" : "NotoSansDevanagari-Subset",
+        "justified" : [
+          {
+            "factor" : 1,
+            "width" : 700
+          },
+          {
+            "factor" : 1,
+            "width" : 900
+          },
+          {
+            "factor" : 1,
+            "width" : 1300
+          }
+        ],
+        "offset" : 0,
+        "text" : "नमस्ते हिन्दी",
+        "truncated" : [
+
+        ]
+      }
+    },
+    {
+      "setting" : {
+        "ascent" : 106.1004638671875,
+        "breaks" : [
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ],
+          [
+            3
+          ]
+        ],
+        "carets" : [
+          {
+            "index" : 0,
+            "isLeading" : true,
+            "x" : 0
+          },
+          {
+            "index" : 0,
+            "isLeading" : false,
+            "x" : 30.400000000000002
+          },
+          {
+            "index" : 1,
+            "isLeading" : true,
+            "x" : 30.400000000000002
+          },
+          {
+            "index" : 1,
+            "isLeading" : false,
+            "x" : 91.30000000000001
+          },
+          {
+            "index" : 2,
+            "isLeading" : true,
+            "x" : 91.30000000000001
+          },
+          {
+            "index" : 2,
+            "isLeading" : false,
+            "x" : 150.70000000000002
+          }
+        ],
+        "descent" : 44.99969482421875,
+        "justified" : [
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansThai-Subset",
+                "id" : 76,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansThai-Subset",
+                "id" : 105,
+                "stringIndex" : 1,
+                "x" : 205.04999999999998,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansThai-Subset",
+                "id" : 118,
+                "stringIndex" : 2,
+                "x" : 440.59999999999997,
+                "y" : 0
+              }
+            ],
+            "width" : 500
+          },
+          {
+            "glyphs" : [
+              {
+                "font" : "NotoSansThai-Subset",
+                "id" : 76,
+                "stringIndex" : 0,
+                "x" : 0,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansThai-Subset",
+                "id" : 105,
+                "stringIndex" : 1,
+                "x" : 305.04999999999995,
+                "y" : 0
+              },
+              {
+                "font" : "NotoSansThai-Subset",
+                "id" : 118,
+                "stringIndex" : 2,
+                "x" : 640.5999999999999,
+                "y" : 0
+              }
+            ],
+            "width" : 700
+          }
+        ],
+        "line" : {
+          "glyphs" : [
+            {
+              "font" : "NotoSansThai-Subset",
+              "id" : 76,
+              "stringIndex" : 0,
+              "x" : 0,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansThai-Subset",
+              "id" : 105,
+              "stringIndex" : 1,
+              "x" : 30.400000000000002,
+              "y" : 0
+            },
+            {
+              "font" : "NotoSansThai-Subset",
+              "id" : 118,
+              "stringIndex" : 2,
+              "x" : 91.30000000000001,
+              "y" : 0
+            }
+          ],
+          "width" : 150.70000000000002
+        },
+        "trailingWhitespaceWidth" : 0,
+        "truncated" : [
+
+        ]
+      },
+      "settingCase" : {
+        "comparesCarets" : true,
+        "font" : "NotoSansThai-Subset",
+        "justified" : [
+          {
+            "factor" : 1,
+            "width" : 500
+          },
+          {
+            "factor" : 1,
+            "width" : 700
+          }
+        ],
+        "offset" : 0,
+        "text" : "ไทย",
         "truncated" : [
 
         ]

@@ -4,7 +4,7 @@ import SwiftTextFont
 /// A line of an ``AttributedText``, in points from where it is drawn: its left end on the baseline.
 public final class TextLine: Sendable {
 
-    let text: AttributedText
+    public let text: AttributedText
     let line: Line
 
     /// How far from where tab stops are measured it starts.
@@ -22,6 +22,12 @@ public final class TextLine: Sendable {
     /// Its runs, from left to right.
     public let runs: [TextRun]
 
+    /// Where its carets are, once that was asked for. It is only used with ``placesLock``.
+    nonisolated(unsafe) private var knownPlaces: Places?
+
+    /// One for all lines, as it is only held for as long as it takes to read or set the places.
+    private static let placesLock = Locked(())
+
     init(text: AttributedText, range: Range<Int>, offset: Double, line: Line, token: AttributedText? = nil, metrics: LineMetrics? = nil) {
         self.text = text
         self.range = range.lowerBound ..< min(range.upperBound, line.caretEnd)
@@ -31,7 +37,7 @@ public final class TextLine: Sendable {
         styled = metrics
         var runs = Self.runs(of: line, text, token: token ?? text)
         // Spaces that were left out at the line's end are of none.
-        let units = text.typesetter.text.units, end = runs.map(\.range.upperBound).max() ?? range.upperBound
+        let units = text.typesetter.text.units, end = runs.lazy.map(\.range.upperBound).max() ?? range.upperBound
         let omitted = end < range.upperBound && units[end ..< range.upperBound].indices.allSatisfy(text.typesetter.isSpace) ? range.upperBound - end : 0
         if runs.reduce(omitted, { $0 + $1.range.count }) < range.count {
             // Without a token, what was left out is of the run before it.
@@ -47,18 +53,21 @@ public final class TextLine: Sendable {
 
     private static func runs(of line: Line, _ text: AttributedText, token: AttributedText) -> [TextRun] {
         var runs: [TextRun] = [], reordered = ReorderedGlyphs(text)
-        let shown = line.runs.filter { !$0.run.glyphs.isEmpty }
-        let split = shown.enumerated().flatMap { reordered.split($1, next: $0 + 1 < shown.count ? shown[$0 + 1] : nil) }
-        for (placed, piece) in split {
+        let shown = line.runs.contains { $0.run.glyphs.isEmpty } ? line.runs.filter { !$0.run.glyphs.isEmpty } : line.runs
+        func add(_ placed: PlacedRun, _ piece: Int) {
             let owner = placed.isToken ? token : text, attributes = owner.pieces[piece].attributes
             // What a glyph stands for after its first character is the same run.
             if attributes.glyph != nil, placed.run.style.box?.width == 0, let last = runs.last, last.piece == piece,
                last.range.upperBound == placed.run.range.lowerBound {
                 runs[runs.count - 1].range = last.range.lowerBound ..< placed.run.range.upperBound
-                continue
+                return
             }
             let run = TextRun(placed, piece: piece, attributes: attributes, units: owner.typesetter.text.units)
-            if runs.last == nil || !runs[runs.count - 1].append(run) { runs.append(run) }
+            if runs.isEmpty || !runs[runs.count - 1].append(run) { runs.append(run) }
+        }
+        for index in shown.indices {
+            if reordered.isInOrder(shown[index]) { add(shown[index], shown[index].run.style.tag); continue }
+            for (placed, piece) in reordered.split(shown[index], next: index + 1 < shown.count ? shown[index + 1] : nil) { add(placed, piece) }
         }
         // Characters that the glyphs of the piece before draw are still of their own piece's run, if that has one in the same font.
         for index in runs.indices where !runs[index].isToken {
@@ -203,7 +212,8 @@ public final class TextLine: Sendable {
 
     /// The caret before a character, or at the line's end, as a ``Line`` has it.
     public func caret(at index: Int) -> Line.Caret {
-        let caret = line.caret(at: index), moved = caretOffsets[caret.index] ?? 0
+        // Adding none still makes a place of -0 one of 0.
+        let places = places, caret = line.caret(at: index, places.own), moved = places.offsets[caret.index] ?? 0
         return Line.Caret(index: caret.index, primary: caret.primary + moved, secondary: caret.secondary + moved)
     }
 
@@ -216,7 +226,22 @@ public final class TextLine: Sendable {
     }
 
     /// The index in the text of the caret closest to a place in the line; `nil` for an empty line.
-    public func index(at x: Double) -> Int? { line.runs.isEmpty ? nil : line.index(at: x) }
+    public func index(at x: Double) -> Int? { line.runs.isEmpty ? nil : line.index(at: x, places.own) }
+
+    private final class Places: Sendable {
+        let own: Line.Places
+        let offsets: [Int: Double]
+
+        init(_ own: Line.Places, offsets: [Int: Double]) { (self.own, self.offsets) = (own, offsets) }
+    }
+
+    /// The places of its carets, which are found once.
+    private var places: Places {
+        if let known = Self.placesLock.withLock({ _ in knownPlaces }) { return known }
+        let places = Places(line.places, offsets: caretOffsets)
+        Self.placesLock.withLock { _ in knownPlaces = places }
+        return places
+    }
 
     /// How far carets are from where the line has them.
     private var caretOffsets: [Int: Double] {

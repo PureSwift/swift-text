@@ -27,8 +27,8 @@ extension GlyphBounds {
 
     /// The box around its corners, once they are moved.
     public func applying(_ matrix: FontMatrix) -> GlyphBounds {
-        let corners = [matrix(left, bottom), matrix(right, bottom), matrix(left, top), matrix(right, top)], xs = corners.map(\.x), ys = corners.map(\.y)
-        return GlyphBounds(left: xs.min()!, bottom: ys.min()!, right: xs.max()!, top: ys.max()!)
+        let (a, b, c, d) = (matrix(left, bottom), matrix(right, bottom), matrix(left, top), matrix(right, top))
+        return GlyphBounds(left: min(a.x, b.x, c.x, d.x), bottom: min(a.y, b.y, c.y, d.y), right: max(a.x, b.x, c.x, d.x), top: max(a.y, b.y, c.y, d.y))
     }
 
     /// The box around this one and another.

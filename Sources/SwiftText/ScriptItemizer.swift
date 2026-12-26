@@ -38,8 +38,12 @@ enum ScriptItemizer {
         sets[set(of: scalar)]
     }
 
+    /// The sets of the first characters, which most text is of.
+    private static let firstSets = (0 ..< 0x300).map { UInt16(UnicodeTables.value(of: Unicode.Scalar($0)!, in: UnicodeTables.scriptRanges)) }
+
     private static func set(of scalar: Unicode.Scalar) -> Int {
-        Int(UnicodeTables.value(of: scalar, in: UnicodeTables.scriptRanges))
+        if scalar.value < 0x300 { return Int(firstSets[Int(scalar.value)]) }
+        return Int(UnicodeTables.value(of: scalar, in: UnicodeTables.scriptRanges))
     }
 
     /// The bracket that pairs with a character, and whether the character opens the pair.
@@ -48,6 +52,9 @@ enum ScriptItemizer {
 
     /// The sets that have a bracket in them, which must be looked at each time.
     private static let setsWithBrackets = Set(brackets.keys.compactMap(Unicode.Scalar.init).map(set))
+
+    /// Those below U+0300.
+    private static let firstBrackets = brackets.keys.filter { $0 < 0x100 }.map(UInt8.init)
 
     static func runs(in units: [UInt16]) -> [Run] {
         var runs: [Run] = []
@@ -67,13 +74,13 @@ enum ScriptItemizer {
             start = end
         }
 
-        var index = 0
-        for scalar in String(decoding: units, as: UTF16.self).unicodeScalars {
-            defer { index += UTF16.width(scalar) }
+        let sets = sets
+        forEachScalar(in: units) { index, scalar in
             let set = Self.set(of: scalar)
-            if set == last, !setsWithBrackets.contains(set) { continue }
+            let mayBeBracket = scalar.value < 0x300 ? firstBrackets.contains(UInt8(truncatingIfNeeded: scalar.value)) && scalar.value < 0x100 : setsWithBrackets.contains(set)
+            if set == last, !mayBeBracket { return }
             var scripts = sets[set]
-            if let bracket = brackets[scalar.value] {
+            if mayBeBracket, let bracket = brackets[scalar.value] {
                 if bracket.opens {
                     open.append((bracket.pair, runs.count, candidates.first))
                 } else if let match = open.lastIndex(where: { $0.closing == scalar.value }) {
@@ -86,11 +93,11 @@ enum ScriptItemizer {
                     }
                 }
             }
-            guard !scripts.isEmpty else { continue }
+            guard !scripts.isEmpty else { return }
             last = set
             if candidates.isEmpty {
                 candidates = scripts
-                continue
+                return
             }
             let shared = candidates.filter(scripts.contains)
             if shared.isEmpty {

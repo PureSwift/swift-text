@@ -101,6 +101,10 @@ public struct TextStyle: Hashable, Sendable {
     /// each run can be told by its tag.
     public var tag = 0
 
+    /// Parts beside each other in one font are shaped as one text if they are of one group: letters are kerned and join over
+    /// their ends. A part of no group is shaped on its own.
+    public var group: Int? = 0
+
     public init(font: Font, language: String? = nil, features: [FontFeature] = []) {
         self.font = font
         self.language = language

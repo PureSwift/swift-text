@@ -60,8 +60,7 @@ public final class Typesetter: Sendable {
         self.text = text
         self.shaper = shaper
         directions = DirectionalText(text.units, direction: direction, level: level, embeddings: embeddings)
-        items = shaper.items(in: text, directions: directions)
-        runs = items.map { shaper.shape($0, of: text) }
+        (items, runs) = shaper.shape(shaper.items(in: text, directions: directions), of: text)
         self.words = words
 
         tabs = text.units.indices.filter { text.units[$0] == 0x09 }
@@ -487,7 +486,9 @@ extension GlyphRun {
             start = glyphs.partitioningIndex { $0.stringIndex >= range.lowerBound }
             end = glyphs.partitioningIndex { $0.stringIndex >= range.upperBound }
         }
-        return GlyphRun(range: range, style: style, font: font, script: script, level: level, glyphs: Array(glyphs[start ..< end]))
+        var part = GlyphRun(range: range, style: style, font: font, script: script, level: level, glyphs: Array(glyphs[start ..< end]))
+        if end == glyphs.count { part.kerningAtEnd = kerningAtEnd }
+        return part
     }
 }
 #endif

@@ -55,6 +55,15 @@ public final class TextLine: Sendable {
             let run = TextRun(placed, piece: piece, attributes: attributes, units: owner.typesetter.text.units)
             if runs.last == nil || !runs[runs.count - 1].append(run) { runs.append(run) }
         }
+        // Characters that the glyphs of the piece before draw are still of their own piece's run, if that has one.
+        for index in runs.indices where !runs[index].isToken {
+            let end = text.range(ofPiece: runs[index].piece).upperBound
+            guard runs[index].range.upperBound > end,
+                  let next = runs.firstIndex(where: { !$0.isToken && $0.range.lowerBound == runs[index].range.upperBound }),
+                  text.range(ofPiece: runs[next].piece).lowerBound == end else { continue }
+            runs[index].range = runs[index].range.lowerBound ..< end
+            runs[next].range = end ..< runs[next].range.upperBound
+        }
         return runs
     }
 

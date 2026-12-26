@@ -63,6 +63,9 @@ public final class AttributedText: Sendable {
         /// clockwise when it is drawn.
         public var isVertical = false
 
+        /// Parts beside each other in one font whose groups differ are shaped each on its own.
+        public var group = 0
+
         /// Small text beside all of it.
         public var ruby: Ruby?
 
@@ -163,6 +166,7 @@ public final class AttributedText: Sendable {
             }
             var style = attributes.style
             style.tag = number
+            style.group = attributes.isVertical ? nil : attributes.group
             if let glyph = attributes.glyph {
                 runs += Self.runs(of: glyph, range, attributes, style, units)
                 continue

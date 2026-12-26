@@ -36,6 +36,25 @@ import CoreText
 
     static func isNear(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
 
+    /// Glyphs that go back in the text are runs of their own where a piece ends among them, as in Core Text.
+    @Test func reorderedGlyphsAreOfTheirPiece() {
+        func runs(_ parts: (String, String, String)) -> [String] {
+            var end = 0
+            let pieces = [parts.0, parts.1, parts.2].filter { !$0.isEmpty }.enumerated().map { number, part in
+                end += part.utf16.count
+                return AttributedText.Piece(end: end, attributes: Self.attributes { $0.font = Font(face: Fixtures.face(Fixtures.devanagari), size: 20); $0.baselineOffset = Double(number) })
+            }
+            let line = AttributedText(utf16: Array((parts.0 + parts.1 + parts.2).utf16), pieces: pieces, shaper: Fixtures.shaper).line()
+            return line.runs.map { "\($0.range.lowerBound)+\($0.range.count) \($0.piece) " + $0.glyphs.map { String($0.stringIndex) }.joined(separator: ",") }
+        }
+        // The vowel i is drawn before its consonant.
+        #expect(runs(("\u{939}\u{93F}", "", "")) == ["0+2 0 1,0"])
+        #expect(runs(("\u{939}", "\u{93F}", "")) == ["1+1 1 1", "0+1 0 0"])
+        #expect(runs(("\u{939}", "\u{93F}\u{939}", "")) == ["1+1 1 1", "0+1 0 0", "2+1 1 2"])
+        #expect(runs(("\u{939}", "\u{939}", "\u{93F}")) == ["0+1 0 0", "2+1 2 2", "1+1 1 1"])
+        #expect(runs(("\u{939}\u{93F}", "\u{939}", "")) == ["0+2 0 1,0", "2+1 1 2"])
+    }
+
     @Test func plainTextIsAsALineOfATypesetter() {
         let string = "Hello, AVATAR שלום", line = Self.line(string)
         let plain = Typesetter(StyledText(string, style: TextStyle(font: Self.font)), shaper: Fixtures.shaper).line(0 ..< string.utf16.count)
@@ -235,6 +254,105 @@ import CoreText
             // In lines that go to the left, or nowhere, Core Text's carets go back and forth.
             #expect(matrix.a <= 0 || zip(ours.numbers.dropFirst(12), theirs.numbers.dropFirst(12)).allSatisfy { abs($0 - $1) < 0.02 },
                     "\(string) carets\n\(ours.numbers.dropFirst(12))\n\(theirs.numbers.dropFirst(12))")
+        }
+    }
+
+    /// Marks in vertical text follow their letters, or are around them, and a font for vertical text sets other text by its glyphs' heights.
+    @Test(arguments: ["Helvetica", "HiraMinProN-W3", "STSongti-SC-Regular", "ArialUnicodeMS", "AppleSDGothicNeo-Regular"],
+          ["x\u{301}", "\u{3042}\u{301}\u{3042}", "\u{4E00}\u{20DD}", "x\u{327}\u{301}a", "ab c"])
+    func downwardsAsCoreText(_ name: String, _ string: String) throws {
+        let font = CTFontCreateWithName(name as CFString, 100, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let face = try #require((0 ..< 40).lazy.compactMap { try? FontFace(path: url.path, index: $0) }.first { $0.tables.postScriptName == name })
+        // What the font lacks is drawn in another, whose choice isn't tested here.
+        guard string.unicodeScalars.allSatisfy({ face.glyph(for: $0) != nil }) else { return }
+        let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontOrientationAttribute: CTFontOrientation.vertical.rawValue] as CFDictionary)
+        let turned = CTFontCreateCopyWithAttributes(font, 100, nil, descriptor)
+        // Text that isn't vertical has its accents where they would be beside turned letters, which isn't followed.
+        let hasMarks = string.unicodeScalars.contains { $0.properties.generalCategory == .nonspacingMark || $0.properties.generalCategory == .enclosingMark }
+        for isVertical in hasMarks ? [true] : [true, false] {
+            let native = isVertical ? [kCTFontAttributeName: font, kCTVerticalFormsAttributeName: true] : [kCTFontAttributeName: turned] as [CFString: Any]
+            let theirs = Self.measure(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary)), 0)
+            let ours = Self.measure(Self.line(string) {
+                $0.font = Font(face: face, size: 100)
+                ($0.isVertical, $0.hasVerticalAdvances) = (isVertical, !isVertical)
+            }, 0)
+            #expect(ours.glyphs.count == theirs.glyphs.count && zip(ours.glyphs, theirs.glyphs).allSatisfy {
+                $0.id == $1.id && $0.index == $1.index && abs($0.x - $1.x) < 0.02 && abs($0.y - $1.y) < 0.02
+            }, "\(isVertical)\n\(ours.glyphs)\n\(theirs.glyphs)")
+            #expect(zip(ours.numbers.prefix(3), theirs.numbers).allSatisfy { abs($0 - $1) < 0.02 }, "\(isVertical) \(ours.numbers.prefix(3)) \(theirs.numbers.prefix(3))")
+        }
+    }
+
+    /// Vertical text is kerned by what a font has for it, and has room by its features for it, not by those for text across.
+    @Test(arguments: ["HiraMinProN-W3", "HiraginoSans-W3", "STSongti-SC-Regular"],
+          [nil, ("vpal", 1), ("vhal", 1), ("palt", 1), ("halt", 1), ("vert", 0)] as [(String, Int)?])
+    func featuresDownwardsAsCoreText(_ name: String, _ feature: (String, Int)?) throws {
+        var font = CTFontCreateWithName(name as CFString, 100, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let face = try #require((0 ..< 40).lazy.compactMap { try? FontFace(path: url.path, index: $0) }.first { $0.tables.postScriptName == name })
+        // Those that take room from glyphs are as observed on macOS 27.0.1. On 26 they go by other rules, both across and down.
+        if let feature, feature.0 != "vert", ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 { return }
+        // Features that a font lacks change nothing.
+        if let feature, face.tables.layoutFeatures[feature.0] == nil { return }
+        if let feature {
+            let setting = [kCTFontOpenTypeFeatureTag: feature.0, kCTFontOpenTypeFeatureValue: feature.1] as [CFString: Any]
+            font = CTFontCreateCopyWithAttributes(font, 100, nil, CTFontDescriptorCreateWithAttributes([kCTFontFeatureSettingsAttribute: [setting]] as CFDictionary))
+        }
+        for string in ["AVAV", "\u{3057}\u{3066}\u{300C}\u{3042}\u{300D}", "\u{3001}\u{3002}\u{300C}"] {
+            for isVertical in [true, false] {
+                for kerning in [nil, 0, 5] as [Double?] {
+                    var native = [kCTFontAttributeName: font, kCTVerticalFormsAttributeName: isVertical] as [CFString: Any]
+                    native[kCTKernAttributeName] = kerning
+                    let theirs = Self.measure(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary)), 0)
+                    let ours = Self.measure(Self.line(string) {
+                        $0.font = Font(face: face, size: 100)
+                        ($0.isVertical, $0.kerning) = (isVertical, kerning)
+                        if let feature { $0.features = [FontFeature(feature.0, feature.1)] }
+                    }, 0)
+                    #expect(ours.glyphs.count == theirs.glyphs.count && zip(ours.glyphs, theirs.glyphs).allSatisfy {
+                        $0.id == $1.id && $0.index == $1.index && abs($0.x - $1.x) < 0.02 && abs($0.y - $1.y) < 0.02
+                    }, "\(string) \(isVertical) \(String(describing: kerning))\n\(ours.glyphs)\n\(theirs.glyphs)")
+                }
+            }
+        }
+    }
+
+    /// A line that is cut between two kerned letters has all of their kerning at its end, but its caret there is where it would be without.
+    /// What a token stands for has its carets at the token's glyphs, or at the line's start.
+    @Test(arguments: ["Helvetica", "Times-Roman", "Arial"], ["AVATo", "To A V. Yo"])
+    func cutLinesAsCoreText(_ name: String, _ string: String) throws {
+        let font = CTFontCreateWithName(name as CFString, 20, nil), count = string.utf16.count
+        guard CTFontCopyPostScriptName(font) as String == name || CTFontCopyFamilyName(font) as String == name,
+              let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let postScriptName = CTFontCopyPostScriptName(font) as String
+        let face = try #require((0 ..< 40).lazy.compactMap { try? FontFace(path: url.path, index: $0) }.first { $0.tables.postScriptName == postScriptName })
+        func native(_ string: String) -> CFAttributedString {
+            CFAttributedStringCreate(nil, string as CFString, [kCTFontAttributeName: font] as CFDictionary)
+        }
+        func compare(_ ours: TextLine, _ theirs: CTLine, _ indices: ClosedRange<Int>, _ comment: String) {
+            #expect(abs(ours.width - CTLineGetTypographicBounds(theirs, nil, nil, nil)) < 0.02, "\(comment)")
+            let places = indices.map { ours.caret(at: $0).primary }, expected = indices.map { CTLineGetOffsetForStringIndex(theirs, $0, nil) }
+            #expect(zip(places, expected).allSatisfy { abs($0 - $1) < 0.02 }, "\(comment)\n\(places)\n\(expected)")
+        }
+        let typesetter = CTTypesetterCreateWithAttributedString(native(string))
+        let text = AttributedText(string, attributes: Self.attributes { $0.font = Font(face: face, size: 20) }, shaper: Fixtures.shaper)
+        for start in 0 ..< count {
+            for end in start + 1 ... count {
+                compare(text.line(start ..< end), CTTypesetterCreateLine(typesetter, CFRange(location: start, length: end - start)), start ... end, "\(start) \(end)")
+            }
+        }
+        // Core Text has the line's end sooner by the spaces that are left out beside a token, which isn't done here.
+        for sign in string.contains(" ") ? [] : ["\u{2026}", "xyz"] {
+            let token = Self.line(sign) { $0.font = Font(face: face, size: 20) }
+            let whole = CTLineCreateWithAttributedString(native(string)), theirToken = CTLineCreateWithAttributedString(native(sign))
+            for (type, truncation) in [(CTLineTruncationType.start, Typesetter.Truncation.start), (.end, .end), (.middle, .middle)] {
+                for width in stride(from: 31.0, to: 90, by: 7) {
+                    let ours = text.line(0 ..< count).truncated(width: width, at: truncation, token: token)
+                    guard let theirs = CTLineCreateTruncatedLine(whole, width, type, theirToken), let ours else { continue }
+                    compare(ours, theirs, 0 ... count, "\(sign) \(truncation) \(width)")
+                }
+            }
         }
     }
 

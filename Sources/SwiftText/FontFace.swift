@@ -1,5 +1,9 @@
 #if Shaping
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 import FreeTypeSwift
 import HarfBuzzSwift
 import SwiftTextFont
@@ -147,9 +151,7 @@ public final class FontFace: Sendable {
             scalars.allSatisfy { !$0.needsGlyph || glyph(for: $0) != nil }
         }
         if covers(character.unicodeScalars) { return true }
-        let string = String(character)
-        return covers(string.precomposedStringWithCanonicalMapping.unicodeScalars)
-            || covers(string.decomposedStringWithCanonicalMapping.unicodeScalars)
+        return covers(Normalization.composed(character.unicodeScalars)) || covers(Normalization.decomposed(character.unicodeScalars))
     }
 
     /// The part of a unit that a glyph's advance has besides what HarfBuzz gives, which is rounded.

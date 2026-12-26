@@ -70,6 +70,11 @@ public struct TextRun: Sendable {
     /// How deeply directions are nested where it is.
     private let level: UInt8
 
+    /// The script of its letters, if its font treats those of each in another way; `nil` too where all its characters are used in several, as spaces are.
+    ///
+    /// Kana are one script, as they are in fonts.
+    private var script: String?
+
     init(_ placed: PlacedRun, piece: Int, attributes: AttributedText.Attributes, units: [UInt16]) {
         let run = placed.run, isBox = attributes.box != nil
         level = run.level
@@ -82,6 +87,9 @@ public struct TextRun: Sendable {
         isFallback = !isBox && run.font.face != attributes.font.face
         let font = isFallback ? run.font : attributes.font
         self.font = font
+        let hasLetters = font.face.splitsScripts && !placed.isToken
+            && String(decoding: units[run.range], as: UTF16.self).unicodeScalars.contains { ScriptItemizer.scripts(of: $0).count == 1 }
+        script = hasLetters ? run.script == "Hira" ? "Kana" : run.script : nil
         isVertical = attributes.isVertical && !isBox
         let goesByHeight = attributes.goesByHeight && !isBox
         metrics = isBox ? attributes.metrics : goesByHeight ? font.verticalMetrics : font.metrics
@@ -170,17 +178,18 @@ public struct TextRun: Sendable {
     private static func glyph(for unit: UInt16, _ font: Font) -> UInt32? {
         // What a program puts where it draws something itself.
         if unit == 0xFFFC, font.face.glyph(for: "\u{FFFC}") == nil { return font.face.glyph(for: " ") ?? 0 }
-        guard unit < 0x20 else { return nil }
-        return font.face.glyph(for: "\r")
+        return nil
     }
 
-    /// Adds the glyphs of the run after it, if that is the same but for its script; false if not.
+    /// Adds the glyphs of the run after it, if that is the same but for a script that its font doesn't treat in another way; false if not.
     mutating func append(_ next: TextRun) -> Bool {
         guard piece == next.piece, isToken == next.isToken, !isToken, level == next.level, font == next.font,
+              script == next.script || script == nil || next.script == nil,
               isRightToLeft ? next.range.upperBound == range.lowerBound : range.upperBound == next.range.lowerBound
         else { return false }
         range = min(range.lowerBound, next.range.lowerBound) ..< max(range.upperBound, next.range.upperBound)
         glyphs += next.glyphs
+        script = script ?? next.script
         return true
     }
 

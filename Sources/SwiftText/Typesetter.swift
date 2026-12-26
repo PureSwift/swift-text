@@ -104,12 +104,18 @@ public final class Typesetter: Sendable {
     ///     paragraphs around them keep their directions.
     ///   - words: Finds words in Thai, Lao, Khmer and Burmese. Without it such text breaks at spaces, or
     ///     between any two characters if it must.
-    public init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil,
-                embeddings: [EmbeddedDirection] = [], shaper: TextShaper, words: WordFinder? = nil) {
+    public convenience init(_ text: StyledText, direction: WritingDirection = .natural, level: UInt8? = nil,
+                            embeddings: [EmbeddedDirection] = [], shaper: TextShaper, words: WordFinder? = nil) {
+        self.init(text, direction: direction, level: level, embeddings: embeddings, shaper: shaper, words: words, finder: nil)
+    }
+
+    /// - Parameter finder: One that found some of the characters' faces before, if any.
+    init(_ text: StyledText, direction: WritingDirection, level: UInt8?, embeddings: [EmbeddedDirection], shaper: TextShaper, words: WordFinder?,
+         finder: FaceFinder?) {
         self.text = text
         self.shaper = shaper
         directions = DirectionalText(text.units, direction: direction, level: level, embeddings: embeddings)
-        (items, runs) = shaper.shape(shaper.items(in: text, directions: directions), of: text)
+        (items, runs) = shaper.shape(shaper.items(in: text, directions: directions, finder: finder), of: text)
         self.words = words
         tabs = text.units.indices.filter { text.units[$0] == 0x09 }
     }

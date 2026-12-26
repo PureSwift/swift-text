@@ -63,6 +63,15 @@ public final class AttributedText: Sendable {
         /// clockwise when it is drawn.
         public var isVertical = false
 
+        /// Whether its characters take as much room as those of vertical text, though they are neither upright nor
+        /// changed to the glyphs for that.
+        ///
+        /// Core Text sets a font made for vertical text so where the text isn't said to be. Observed on macOS 27.0.1.
+        public var hasVerticalAdvances = false
+
+        /// Whether each character goes on by how high it is.
+        var goesByHeight: Bool { isVertical || hasVerticalAdvances }
+
         /// Parts beside each other in one font whose groups differ are shaped each on its own.
         public var group = 0
 
@@ -81,7 +90,7 @@ public final class AttributedText: Sendable {
 
         var metrics: LineMetrics {
             if let box { return LineMetrics(ascent: box.ascent, descent: box.descent) }
-            return isVertical ? font.verticalMetrics : font.metrics
+            return goesByHeight ? font.verticalMetrics : font.metrics
         }
 
         /// Whether it has ruby; what only takes room has none.
@@ -166,7 +175,7 @@ public final class AttributedText: Sendable {
             }
             var style = attributes.style
             style.tag = number
-            style.group = attributes.isVertical ? nil : attributes.group
+            style.group = attributes.goesByHeight ? nil : attributes.group
             if let glyph = attributes.glyph {
                 runs += Self.runs(of: glyph, range, attributes, style, units)
                 continue
@@ -217,27 +226,20 @@ public final class AttributedText: Sendable {
     /// there is none.
     private static func tracked(_ run: StyleRun, _ attributes: Attributes, _ shaper: TextShaper, _ units: [UInt16]) -> [StyleRun] {
         guard run.style.box == nil else { return [run] }
-        if attributes.isVertical { return vertical(run, shaper, units) }
+        if attributes.goesByHeight { return vertical(run, shaper, units, isUpright: attributes.isVertical) }
         let font = attributes.font, own = font.addedTracking
         guard own != 0 || font.tracksFallbacks || units[run.range].contains(where: mayBePicture) else { return [run] }
-        var fallbacks: [FontFace: Double] = [:], known: [Unicode.Scalar: Double] = [:]
+        var finder = FaceFinder(shaper), known: [FontFace: Double] = [:]
+        finder.start(run.style)
         func tracking(_ character: Character) -> Double {
-            // The same characters come again and again.
             let scalars = character.unicodeScalars
-            guard let scalar = scalars.first, scalars.index(after: scalars.startIndex) == scalars.endIndex else { return find(character) }
-            if let known = known[scalar] { return known }
-            let found = find(character)
-            known[scalar] = found
-            return found
-        }
-        func find(_ character: Character) -> Double {
-            guard character.unicodeScalars.contains(where: shows) else { return 0 }
-            if font.face.covers(character) { return own }
-            guard font.tracksFallbacks || character.utf16.contains(where: mayBePicture),
-                  let other = shaper.font(for: character, insteadOf: font, language: attributes.language) else { return 0 }
-            if let known = fallbacks[other.face] { return known }
-            let added = other.addedTracking
-            fallbacks[other.face] = added
+            let face = finder.face(for: scalars.index(after: scalars.startIndex) == scalars.endIndex ? scalars.first : nil) { character } ?? font.face
+            guard scalars.contains(where: shows) else { return 0 }
+            if face == font.face { return font.face.covers(character) ? own : 0 }
+            guard font.tracksFallbacks || character.utf16.contains(where: mayBePicture) else { return 0 }
+            if let known = known[face] { return known }
+            let added = shaper.font(face, for: font).addedTracking
+            known[face] = added
             return added
         }
         var runs: [StyleRun] = []
@@ -278,8 +280,8 @@ public final class AttributedText: Sendable {
     }
 
     /// A run of vertical text, in which each character has the room that its glyphs take downward.
-    private static func vertical(_ run: StyleRun, _ shaper: TextShaper, _ units: [UInt16]) -> [StyleRun] {
-        let parts = VerticalText.parts(of: run, units)
+    private static func vertical(_ run: StyleRun, _ shaper: TextShaper, _ units: [UInt16], isUpright: Bool) -> [StyleRun] {
+        let parts = VerticalText.parts(of: run, units, isUpright: isUpright)
         let rooms = VerticalText.rooms(parts, of: units, shaper)
         return parts.flatMap { part in
             var runs: [StyleRun] = []

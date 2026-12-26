@@ -251,9 +251,8 @@ import CoreText
                 $0.id == $1.id && $0.index == $1.index && (isFlat || abs($0.x - $1.x) < 0.02 && abs($0.y - $1.y) < 0.02)
             }, "\(string)\n\(ours.glyphs)\n\(theirs.glyphs)")
             #expect(abs(ours.numbers[0] - theirs.numbers[0]) < 0.02, "\(string) \(ours.numbers[0]) \(theirs.numbers[0])")
-            // In lines that go to the left, or nowhere, Core Text's carets go back and forth.
-            #expect(matrix.a <= 0 || zip(ours.numbers.dropFirst(12), theirs.numbers.dropFirst(12)).allSatisfy { abs($0 - $1) < 0.02 },
-                    "\(string) carets\n\(ours.numbers.dropFirst(12))\n\(theirs.numbers.dropFirst(12))")
+            #expect(zip(ours.numbers.dropFirst(12), theirs.numbers.dropFirst(12)).allSatisfy { abs($0 - $1) < 0.02 },
+                    "\(string) \(matrix) \(String(describing: kerning)) carets\n\(ours.numbers.dropFirst(12))\n\(theirs.numbers.dropFirst(12))")
         }
     }
 
@@ -281,6 +280,42 @@ import CoreText
                 $0.id == $1.id && $0.index == $1.index && abs($0.x - $1.x) < 0.02 && abs($0.y - $1.y) < 0.02
             }, "\(isVertical)\n\(ours.glyphs)\n\(theirs.glyphs)")
             #expect(zip(ours.numbers.prefix(3), theirs.numbers).allSatisfy { abs($0 - $1) < 0.02 }, "\(isVertical) \(ours.numbers.prefix(3)) \(theirs.numbers.prefix(3))")
+        }
+    }
+
+    /// The last caret is where the line ends in a font whose tracking the shaper adds, though its text has none, and before any kerning.
+    @Test(arguments: [12.0, 20, 40])
+    func caretsWithTrackingAsCoreText(_ size: Double) throws {
+        let font = CTFontCreateWithName("PingFangSC-Medium" as CFString, size, nil)
+        guard let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
+              let face = (0 ..< 40).lazy.compactMap({ try? FontFace(path: url.path, index: $0) }).first(where: { $0.tables.postScriptName == "PingFangSC-Medium" }) else { return }
+        for string in ["\u{6F22}\u{3001}\u{6F22}", "nin", "nin  "] {
+            for kerning in [nil, 0, 3] as [Double?] {
+                var native = [kCTFontAttributeName: font] as [CFString: Any]
+                native[kCTKernAttributeName] = kerning
+                let theirs = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary))
+                var own = Font(face: face, size: size)
+                own.tracking = 0
+                let ours = Self.line(string) { ($0.font, $0.kerning) = (own, kerning) }
+                for index in 0 ... string.utf16.count {
+                    let (place, other) = (ours.caret(at: index).primary, CTLineGetOffsetForStringIndex(theirs, index, nil))
+                    #expect(abs(place - other) < 0.02, "\(string) \(String(describing: kerning)) \(index): \(place), not \(other)")
+                }
+            }
+        }
+    }
+
+    /// Letters of several scripts are one run in some fonts, and one for each script in others.
+    @Test(arguments: ["ArialMT", "TimesNewRomanPSMT", "CourierNewPSMT", "Georgia", "PTSans-Regular", "Tahoma", "STIXTwoText", "PTMono-Regular", "ArialUnicodeMS"])
+    func scriptsAsCoreText(_ name: String) throws {
+        let font = CTFontCreateWithName(name as CFString, 20, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let face = try #require((0 ..< 40).lazy.compactMap { try? FontFace(path: url.path, index: $0) }.first { $0.tables.postScriptName == name })
+        for string in ["ab \u{431}\u{432} cd", "a1\u{431}2c", "1\u{431}a", " \u{431}, a.", "(\u{431}) a", "\u{3B1}b \u{431}", "\u{5D0}\u{5D1}a \u{5D1}",
+                       "\u{3042}\u{30A2}\u{6F22}\u{30FC}\u{3005}\u{30A2}"] where string.unicodeScalars.allSatisfy({ face.glyph(for: $0) != nil }) {
+            let native = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, [kCTFontAttributeName: font] as CFDictionary))
+            let theirs = (CTLineGetGlyphRuns(native) as! [CTRun]).map { CTRunGetStringRange($0) }.map { $0.location ..< $0.location + $0.length }
+            #expect(Self.line(string) { $0.font = Font(face: face, size: 20) }.runs.map(\.range) == theirs, "\(string)")
         }
     }
 
@@ -342,8 +377,7 @@ import CoreText
                 compare(text.line(start ..< end), CTTypesetterCreateLine(typesetter, CFRange(location: start, length: end - start)), start ... end, "\(start) \(end)")
             }
         }
-        // Core Text has the line's end sooner by the spaces that are left out beside a token, which isn't done here.
-        for sign in string.contains(" ") ? [] : ["\u{2026}", "xyz"] {
+        for sign in ["\u{2026}", "xyz"] {
             let token = Self.line(sign) { $0.font = Font(face: face, size: 20) }
             let whole = CTLineCreateWithAttributedString(native(string)), theirToken = CTLineCreateWithAttributedString(native(sign))
             for (type, truncation) in [(CTLineTruncationType.start, Typesetter.Truncation.start), (.end, .end), (.middle, .middle)] {
@@ -351,6 +385,33 @@ import CoreText
                     let ours = text.line(0 ..< count).truncated(width: width, at: truncation, token: token)
                     guard let theirs = CTLineCreateTruncatedLine(whole, width, type, theirToken), let ours else { continue }
                     compare(ours, theirs, 0 ... count, "\(sign) \(truncation) \(width)")
+                }
+            }
+        }
+    }
+
+    /// Spaces before a token make its line's text end sooner, and those at the line's end are of no run.
+    @Test(arguments: ["ab cd ef gh", "abc   def   ghi", "ab cd  "], ["a", "xyz"])
+    func tokensBesideSpacesAsCoreText(_ string: String, _ sign: String) {
+        let font = CoreTextLine.font(Fixtures.inter, size: 20), count = string.utf16.count
+        func native(_ string: String) -> CTLine {
+            CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, [kCTFontAttributeName: font] as CFDictionary))
+        }
+        func line(_ string: String) -> TextLine { Self.line(string) { $0.font = Self.font } }
+        for (type, truncation) in [(CTLineTruncationType.start, Typesetter.Truncation.start), (.end, .end), (.middle, .middle)] {
+            for width in stride(from: 31.0, to: 110, by: 7) {
+                guard let theirs = CTLineCreateTruncatedLine(native(string), width, type, native(sign)),
+                      let ours = line(string).truncated(width: width, at: truncation, token: line(sign)) else { continue }
+                let range = CTLineGetStringRange(theirs)
+                #expect(ours.range == range.location ..< range.location + range.length, "\(truncation) \(width)")
+                let runs = (CTLineGetGlyphRuns(theirs) as! [CTRun]).map { CTRunGetStringRange($0) }
+                #expect(ours.runs.map(\.range) == runs.map { $0.location ..< $0.location + $0.length }, "\(truncation) \(width)")
+                let places = (0 ... count).map { ours.caret(at: $0).primary }, expected = (0 ... count).map { CTLineGetOffsetForStringIndex(theirs, $0, nil) }
+                // Core Text has one caret more after a token of several letters in the middle of a line that ends in spaces.
+                let isKnown = truncation == .middle && string.hasSuffix(" ") && sign.count > 1
+                #expect(isKnown || zip(places, expected).allSatisfy { abs($0 - $1) < 0.02 }, "\(truncation) \(width)\n\(places)\n\(expected)")
+                for x in stride(from: 0.0, to: width, by: 5) {
+                    #expect(ours.index(at: x) == CTLineGetStringIndexForPosition(theirs, CGPoint(x: x, y: 0)), "\(truncation) \(width) \(x)")
                 }
             }
         }

@@ -34,6 +34,9 @@ public final class FontFace: Sendable {
     /// Whether it kerns with GPOS.
     let kernsByPlaces: Bool
 
+    /// Whether the letters of each script are a run of their own.
+    let splitsScripts: Bool
+
     /// Whether its glyphs are pictures or in colors, as those of emoji are.
     let hasPictures: Bool
 
@@ -115,12 +118,23 @@ public final class FontFace: Sendable {
         joinsAtHeights = tables.joinsAtHeights
         placesMarks = tables.placesMarks
         kernsByPlaces = tables.kernsByPlaces
+        // QUIRK: These are one run whatever their tables say. Observed on macOS 27.0.1; `AttributedTextTests` pins it.
+        splitsScripts = !tables.treatsScriptsAlike && !["Arial", "Times New Roman", "Courier New"].contains(freeType.familyName)
         hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }
         self.harfBuzz = harfBuzz
         // Core Text keeps the parts of units that an HVAR table gives, and rounds the advances of variable fonts without one
         // (observed on macOS 27.0.1).
         changes = tables.variations.isEmpty ? nil : VariedAdvances(tables)
-        shaping = changes != nil ? try HarfBuzzFont(face: face, size: Float(face.unitsPerEm), variations: variations.mapValues { Float($0) }) : harfBuzz
+        // HarfBuzz leaves out what a kern table changes along the axes, so it gets one for this place.
+        var shaped: HarfBuzzFace?
+        if let kerning = tables.variedKerning {
+            let kern = FontFile.tag("kern")
+            let bytes = FontFile.bytes(of: file.tags(face: index).compactMap { tag in
+                (tag == kern ? TableBytes(kerning) : file.table(tag, face: index)).map { (tag, $0) }
+            })
+            shaped = try bytes.map { try HarfBuzzFace(data: Data($0)) }
+        }
+        shaping = changes != nil || shaped != nil ? try HarfBuzzFont(face: shaped ?? face, size: Float(face.unitsPerEm), variations: variations.mapValues { Float($0) }) : harfBuzz
         unitsPerEm = face.unitsPerEm
         ascent = freeType.designAscender
         descent = -freeType.designDescender
@@ -144,7 +158,8 @@ public final class FontFace: Sendable {
     /// shows, as they are written or in either of Unicode's normal forms, which shaping tries.
     public func covers(_ character: Character) -> Bool {
         func covers(_ scalars: some Sequence<Unicode.Scalar>) -> Bool {
-            scalars.allSatisfy { !$0.needsGlyph || glyph(for: $0) != nil }
+            // A space does for one that lines don't break at.
+            scalars.allSatisfy { !$0.needsGlyph || glyph(for: $0) != nil || $0 == "\u{A0}" && glyph(for: " ") != nil }
         }
         if covers(character.unicodeScalars) { return true }
         let string = String(character)

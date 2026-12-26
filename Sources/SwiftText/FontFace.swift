@@ -108,11 +108,29 @@ public final class FontFace: Sendable {
         }
     }
 
+    /// Where on its axes FreeType is asked for outlines: just before the end of an axis for which `avar` has two values at its end.
+    ///
+    /// Core Text takes the first of the two, as the metrics of the font do, and FreeType the second, whose letters are far bolder.
+    /// Observed on macOS 27.0.1 with each PingFang font at the end of its weights.
+    static func outlinePlaces(_ places: [String: Double], axes: [FreeTypeSwift.VariationAxis], avar: TableBytes?) -> [String: Double] {
+        guard let avar, avar.u16(0) == 1 else { return places }
+        var places = places, record = 8
+        for axis in axes {
+            guard let count = avar.u16(record) else { break }
+            let last = record + 2 + (count - 1) * 4
+            if count > 1, avar.i16(last) == 0x4000, avar.i16(last - 4) == 0x4000, let place = places[axis.tag], place >= axis.maximum {
+                places[axis.tag] = axis.maximum - (axis.maximum - axis.defaultValue) / 65536
+            }
+            record += 2 + count * 4
+        }
+        return places
+    }
+
     private init(harfBuzz face: HarfBuzzFace, freeType: consuming FreeTypeFace, tables file: FontFile,
                  file location: (path: String, index: Int)?, index: Int, variations: [String: Double]) throws {
         let harfBuzz = try HarfBuzzFont(face: face, variations: variations.mapValues { Float($0) })
         if !variations.isEmpty, freeType.isVariable {
-            try freeType.setVariation(variations)
+            try freeType.setVariation(Self.outlinePlaces(variations, axes: freeType.variationAxes, avar: file.table(FontFile.tag("avar"), face: index)))
         }
         let places = Dictionary(variations.map { (FontFile.tag($0.key), $0.value) }) { $1 }
         guard let tables = FontTables(file: file, face: index, variations: places, letterHeight: { letter in

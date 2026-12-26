@@ -149,6 +149,33 @@ import CoreText
         }
     }
 
+    /// The boxes of outlines in an `hvgl` table are of whole units, and those at the end of the weights are no bolder than the system's.
+    ///
+    /// Core Text's edges aren't quite whole where FreeType's are, so one of them may be a unit off.
+    @Test(arguments: ["PingFangSC-Ultralight", "PingFangSC-Regular", "PingFangSC-Medium", "PingFangSC-Semibold"])
+    func shapeBoxesAsCoreText(_ name: String) throws {
+        // Other systems may have the font in another format.
+        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 else { return }
+        let font = CTFontCreateWithName(name as CFString, 1000, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
+        let file = try #require(FontFile(path: url.path)), plain = "PingFangSC-Medium"
+        let index = try #require((0 ..< file.faceCount).first { FontTables(file: file, face: $0)?.postScriptName == plain })
+        let weight = (CTFontCopyVariation(font) as? [Int: Double])?[Int(FontFile.tag("wght"))]
+        let face = try FontFace(file: file, path: url.path, index: index, variations: weight.map { ["wght": $0] } ?? [:])
+        #expect(face.unitsPerEm == 1000)
+        var count = 0, same = 0
+        for glyph in stride(from: UInt32(1), to: UInt32(face.tables.glyphCount), by: 97) {
+            guard let own = face.bounds(of: glyph) else { continue }
+            var id = CGGlyph(glyph)
+            let box = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &id, nil, 1)
+            let edges = [own.left - box.minX, own.bottom - box.minY, own.right - box.maxX, own.top - box.maxY].map { abs($0) }
+            #expect(edges.allSatisfy { $0 < 1.01 }, "\(name) \(glyph) \(own) \(box)")
+            count += 1
+            if edges.allSatisfy({ $0 < 0.01 }) { same += 1 }
+        }
+        #expect(count > 300 && Double(same) > Double(count) * 0.95, "\(name) \(same) of \(count)")
+    }
+
     /// Skia says nothing of its letters' heights, which are worked out for each of its styles.
     @Test(arguments: files) func lettersAreAsHighAsInCoreText(path: String) throws {
         let file = try #require(FontFile(path: path))

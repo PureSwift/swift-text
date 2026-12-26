@@ -144,7 +144,7 @@ public struct Line: Sendable {
         // Where the room added after a run's last character ends, a caret is in its middle, as it is
         // between characters of a run.
         for (number, placed) in runs.enumerated() where number + 1 < runs.count && !all[number].isEmpty {
-            let kerning = kerning(atEndOf: placed.run)
+            let kerning = kerning(atEndOf: placed.run) + placed.run.kerningAtEnd
             guard kerning != 0 else { continue }
             all[number][placed.run.isRightToLeft ? 0 : all[number].count - 1].right -= kerning / 2
             if !all[number + 1].isEmpty {

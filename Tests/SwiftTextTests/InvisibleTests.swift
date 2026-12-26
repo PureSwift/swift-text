@@ -89,6 +89,17 @@ import Testing
         }
     }
 
+    /// A click between two letters is after what isn't there.
+    @Test(arguments: ["a\u{200B}b", "a\u{AD}\u{AD}b", "a\u{200E}b", "a\u{2066}b\u{2069}c", "a\u{2067}b\u{2069}c", "a\u{202A}b\u{202C}c", "a\u{202A}\u{202A}b\u{202C}\u{202C}c",
+                      "a \u{2066}b\u{2069} c", "1\u{2066}2\u{2069}3", "\u{5D0}\u{200F}\u{5D1}", "a\u{200B}", "\u{200B}a"])
+    func clicks(_ text: String) throws {
+        guard let (font, face) = try Self.face("ArialMT") else { return }
+        let ours = Self.ours(text, face), theirs = Self.theirs(text, font)
+        for x in stride(from: 1.0, to: 45, by: 2) {
+            #expect(ours.index(at: x) == CTLineGetStringIndexForPosition(theirs, CGPoint(x: x, y: 0)), "\(text.unicodeScalars.map { String($0.value, radix: 16) }) \(x)")
+        }
+    }
+
     /// What isn't there is of the font of what is before it, and doesn't keep letters of another font apart.
     @Test(arguments: ["\u{628}\u{200B}\u{628}", "\u{628}\u{AD}\u{628}", "\u{200B}\u{628}", "\u{628}\u{200B}", "a\u{200B}\u{628}", "\u{628}\u{200B}a", "\u{628}\u{200C}\u{628}"])
     func betweenLettersOfAnotherFont(_ text: String) throws {

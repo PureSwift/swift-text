@@ -1,4 +1,7 @@
 #if Shaping
+#if canImport(Darwin)
+import Foundation
+#endif
 import SwiftTextFont
 import Testing
 @testable import SwiftText
@@ -39,7 +42,7 @@ import Testing
     }
 
     /// Text that plainly runs left to right has the levels it has beside a paragraph that doesn't.
-    @Test(arguments: ["", "a", "one\ntwo", "one\r\ntwo\r", "a\u{85}b\n", "12, 34\t5", "\n\nx", "(a) [b]", "a\u{1C}b\u{1D}c", "r\rs"])
+    @Test(arguments: ["", "a", "one\ntwo", "one\r\ntwo\r", "a\u{85}b\n", "12, 34\t5", "\n\nx", "(a) [b]", "a\u{1C}b\u{1D}c", "r\rs", "日本(語)。12 \n", "ｱ１２\u{3000}", "한국… 5"])
     func plainDirections(_ string: String) {
         let units = Array(string.utf16), plain = DirectionalText(units, direction: .natural), other = DirectionalText(units + Array("\u{2029}א".utf16), direction: .natural)
         #expect(plain.isPlain && !other.isPlain)
@@ -49,6 +52,59 @@ import Testing
             #expect(plain.levels(inLine: 0 ..< index + 1) == other.levels(inLine: 0 ..< index + 1))
         }
     }
+
+    /// Nothing that is taken to run plainly left to right runs to the left, starts a paragraph or changes what is around it.
+    @Test func plainUnits() {
+        for value in 0x300 ... UInt16.max where DirectionalText.isPlain(value) {
+            guard let scalar = Unicode.Scalar(value) else { continue }
+            #expect([.L, .EN, .ES, .ET, .CS, .ON, .NSM, .BN, .WS].contains(BidiClass(scalar)), "\(value)")
+        }
+    }
+
+    /// Each that is taken to be a character by itself is one beside any of a few others.
+    @Test func charactersAlone() {
+        for value in 0 ... UInt16.max where isAlone(value) {
+            guard let scalar = Unicode.Scalar(value) else { continue }
+            #expect(scalar.needsGlyph == (!scalar.isControl && !scalar.isIgnorable), "\(value)")
+            for other in ["a", "漢", "か", "ー", "\r"] as [Unicode.Scalar] {
+                #expect(String(String.UnicodeScalarView([scalar, other])).count == 2, "\(value)")
+                #expect(String(String.UnicodeScalarView([other, scalar])).count == (other == "\r" && value == 0x0A ? 1 : 2), "\(value)")
+            }
+        }
+    }
+
+    /// Parts of a text go to the faces they would alone, though what was found for one is kept for the next.
+    @Test func facesOfParts() {
+        let font = Font(face: Fixtures.face(Fixtures.inter), size: 20)
+        let parts = ["ab", "ไทย", "سلام", "漢字", "e\u{301}"], units = parts.map { Array($0.utf16) }
+        var end = 0
+        let pieces = units.enumerated().map { number, part in
+            end += part.count
+            return AttributedText.Piece(end: end, attributes: { var a = AttributedText.Attributes(font: font); a.kerning = Double(number); return a }())
+        }
+        let line = AttributedText(utf16: units.flatMap { $0 }, pieces: pieces).line()
+        let faces = parts.map { AttributedText($0, attributes: .init(font: font)).line().runs.map(\.font.face) }
+        #expect(Set(line.runs.map(\.font.face)) == Set(faces.flatMap { $0 }))
+    }
+
+    #if canImport(Darwin)
+    /// Kana and ideographs have the glyphs that they have beside other text when they are shaped by themselves.
+    @Test(arguments: ["/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc"])
+    func ideographsBesideText(_ path: String) throws {
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        let style = TextStyle(font: Font(face: try FontFace(path: path), size: 20)), shaper = TextShaper(fallback: FallbackList([]))
+        for string in ["1日本語の文章をここに書いて、試します。2", "a「カー」ー々x", "漢 が、ぎ"] {
+            let text = StyledText(string, style: style)
+            for item in shaper.items(in: text, directions: DirectionalText(text.units, direction: .natural)) {
+                let alone = shaper.shaped(item, item.range, of: text, features: item.shapedFeatures).glyphs
+                let beside = shaper.shaped(item, text.units.indices, of: text, features: item.shapedFeatures).glyphs
+                #expect(alone.map(\.glyph) == beside.map(\.glyph) && alone.map(\.xAdvance) == beside.map(\.xAdvance))
+                #expect(alone.map(\.xOffset) == beside.map(\.xOffset) && alone.map { $0.cluster + item.range.lowerBound } == beside.map(\.cluster))
+                #expect(alone.map(\.isUnsafeToBreak) == beside.map(\.isUnsafeToBreak))
+            }
+        }
+    }
+    #endif
 
     /// A caret at the left end of text that goes there is at 0, and not at -0, which programs that print it would show.
     @Test func signsOfCarets() {

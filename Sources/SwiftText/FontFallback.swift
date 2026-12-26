@@ -11,7 +11,8 @@ public protocol FontFallback: Sendable {
     func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace?
 
     /// A font of a face that was found here, with what else it needs, such as line heights of its own or
-    /// tracking. Its face and size stay. By default it stays as it is.
+    /// tracking. Its face and size stay. By default it stays as it is. A ``TextShaper`` keeps the answer, so
+    /// it must be the same each time.
     func adjusted(_ font: Font) -> Font
 }
 

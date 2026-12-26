@@ -106,13 +106,13 @@ public struct TextRun: Sendable {
                 glyphs[index].tracking = font.tracking
             }
         }
-        for index in glyphs.indices.dropLast() where glyphs[index].offset.y == 0 && glyphs[index].advance > 0 && glyphs[index + 1].advance > 0 {
+        for index in glyphs.indices.dropLast() where glyphs[index].offset.y == 0 && glyphs[index].advance != 0 && glyphs[index + 1].advance != 0 {
             // Kerning is part of how far a letter moves the pen, not of where the next is drawn.
             glyphs[index].advance = glyphs[index + 1].position.x - glyphs[index].position.x
             glyphs[index].offset.x = 0
             glyphs[index + 1].kerning = glyphs[index + 1].offset.x
         }
-        if let last = glyphs.last, last.offset.y == 0, last.advance > 0, glyphs.count > 1 {
+        if let last = glyphs.last, last.offset.y == 0, last.advance != 0, glyphs.count > 1 {
             glyphs[glyphs.count - 1].advance = last.advance - last.offset.x
             glyphs[glyphs.count - 1].offset.x = 0
         }

@@ -407,6 +407,7 @@ extension AttributedText.Attributes {
             // of lines.
             if kerning == 0 { style.features.append(FontFeature("kern", 0)) }
         }
+        style.stopsAtZero = (tracking ?? kerning ?? 0) != 0
         switch ligatures {
         case .some(.none): style.features += [FontFeature("liga", 0), FontFeature("clig", 0)]
         case .all: style.features += [FontFeature("dlig"), FontFeature("hlig")]

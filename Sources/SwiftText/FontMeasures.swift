@@ -61,8 +61,10 @@ extension Font {
     var addedTracking: Double {
         // The shaper, which isn't told the size, adds what a font has for 12 points, but not to those with
         // Apple's own tables for shaping.
-        guard face.table("morx") == nil else { return tracking }
-        return tracking - face.tables.tracking(at: 12) * layoutSize / Double(face.unitsPerEm)
+        tracking - shapedTracking * scale
     }
+
+    /// What the shaper adds to each advance, in font units.
+    var shapedTracking: Double { face.table("morx") == nil ? face.tables.tracking(at: 12) : 0 }
 }
 #endif

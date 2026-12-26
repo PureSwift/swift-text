@@ -36,8 +36,16 @@ public struct Font: Hashable, Sendable {
         self.matrix = matrix
     }
 
-    /// The size text is shaped in: with how much wider the matrix makes it.
-    var layoutSize: Double { matrix.a > 0 ? size * matrix.a : size }
+    /// The size text is shaped in: with how much wider the matrix makes it. A font that is mirrored has one below 0, and
+    /// text in it goes to the left; one on its side has 0, and its glyphs are on one another. So they are in Core Text.
+    /// Observed on macOS 27.0.1 with 13 matrices.
+    var layoutSize: Double { size * matrix.a }
+
+    /// Points that a font unit of the font's own kerning is wider than one of an advance, along a line.
+    ///
+    /// Core Text moves a letter by kerning both across and up before the matrix, so that what the matrix slants counts too.
+    /// Observed on macOS 27.0.1 in the widths of lines in five fonts with nine matrices.
+    var kerningSlant: Double { size * matrix.c / Double(face.unitsPerEm) }
 
     /// Points in a font unit along a line.
     var scale: Double { layoutSize / Double(face.unitsPerEm) }

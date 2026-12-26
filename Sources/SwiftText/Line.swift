@@ -72,6 +72,8 @@ public struct Line: Sendable {
         var isRightToLeft: Bool
         /// Whether it is the end of a ligature with no carets inside, where it has no room.
         var isInside = false
+        /// Whether it is after others of its run, and text is shaped without it.
+        var isLeftOut = false
         /// Where it would end without kerning, if that is elsewhere and text runs left to right.
         var unkernedRight: Double?
 
@@ -187,11 +189,13 @@ public struct Line: Sendable {
         let isLeftHalf = x < (cell.left + cell.right) / 2
         if isLeftHalf == cell.isRightToLeft {
             // Past all of a ligature that has no carets inside.
-            return cells[(position + 1)...].prefix(while: \.isInside).last?.range.upperBound ?? cell.range.upperBound
+            //
+            // QUIRK: And past what shows nothing after it in its run. Observed on macOS 27.0.1 with 36 texts in two directions; `InvisibleTests` pins it.
+            return cells[(position + 1)...].prefix { $0.isInside || $0.isLeftOut }.last?.range.upperBound ?? cell.range.upperBound
         }
         // Of characters in the same place, such as a line end and what follows it, the first.
         var first = position
-        while first > 0, !cells[first - 1].isInside, cells[first - 1].left == cells[first - 1].right, abs(cells[first - 1].left - cell.leading) < 1e-6 {
+        while first > 0, !cells[first - 1].isInside, !cells[first - 1].isLeftOut, cells[first - 1].left == cells[first - 1].right, abs(cells[first - 1].left - cell.leading) < 1e-6 {
             first -= 1
         }
         return cells[first].range.lowerBound
@@ -360,8 +364,9 @@ public struct Line: Sendable {
                     continue
                 }
                 let offset = isFilled ? 0 : Double(run.isRightToLeft ? end - part - 1 : part - position) * width
-                cells.append(Cell(range: range(part), left: left + offset, right: left + offset + width,
-                                  isRightToLeft: run.isRightToLeft))
+                let isLeftOut = lefts[part] == nil && part == position && !cells.isEmpty
+                    && TextShaper.scalar(at: starts[part], in: typesetter.text.units)?.isLeftOut(of: run.font.face) == true
+                cells.append(Cell(range: range(part), left: left + offset, right: left + offset + width, isRightToLeft: run.isRightToLeft, isLeftOut: isLeftOut))
             }
             position = end
         }

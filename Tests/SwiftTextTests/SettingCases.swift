@@ -54,6 +54,11 @@ struct SettingCase: Codable, Hashable, Sendable {
         SettingCase(text: "a b\tc\n", kerning: 5),
         SettingCase(font: Fixtures.hebrew, text: "שָׁלוֹם", kerning: 5),
         SettingCase(text: "ab שלום cd", kerning: 5),
+        // Joined letters stay joined, over the room between them.
+        SettingCase(font: Fixtures.arabic, text: "سلام", kerning: 100),
+        SettingCase(font: Fixtures.arabic, text: "ببب با", kerning: 150),
+        SettingCase(font: Fixtures.arabic, text: "ببب", kerning: -30),
+        SettingCase(font: Fixtures.arabic, text: "بَبَب", kerning: 200),
         // Tab stops.
         SettingCase(text: "a\tb\t\tc"),
         SettingCase(text: "a\tb\tc", offset: 10),
@@ -90,6 +95,12 @@ struct SettingCase: Codable, Hashable, Sendable {
         SettingCase(text: "The quick brown", justified: [600, 700, 730, 810, 850, 1000, 1200, 1600].map { Justified(width: $0) }),
         SettingCase(text: "שלום עולם ab", justified: [700, 800].map { Justified(width: $0) }),
         SettingCase(text: "a\tb c", justified: [Justified(width: 400)]),
+        // Letters give room too, and joined ones take it with a line between them.
+        SettingCase(text: "The quick brown", justified: [530, 550, 560].map { Justified(width: $0) }),
+        SettingCase(font: Fixtures.arabic, text: "سلام", justified: [300, 500, 900].map { Justified(width: $0) }),
+        SettingCase(font: Fixtures.arabic, text: "سلام ببب", justified: [600, 800, 1200].map { Justified(width: $0) }),
+        SettingCase(font: Fixtures.devanagari, text: "नमस्ते हिन्दी", comparesCarets: false, justified: [700, 900, 1300].map { Justified(width: $0) }),
+        SettingCase(font: Fixtures.thai, text: "ไทย", justified: [500, 700].map { Justified(width: $0) }),
     ]
 }
 

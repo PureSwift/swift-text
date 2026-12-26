@@ -1,6 +1,4 @@
 #if Shaping
-import Foundation
-
 /// Accents that aren't written in Unicode's canonical order, or are after a letter that has one already, which HarfBuzz would put in that order.
 ///
 /// QUIRK: Core Text makes one character of a letter and those of its accents that have one, also with others between them. Where that isn't
@@ -27,9 +25,9 @@ struct AccentOrder {
             defer { start = end }
             guard end > start + 1, let letter = Unicode.Scalar(original[start]), order(start) == 0 else { continue }
             let falls = (start + 1 ..< end - 1).filter { order($0) > order($0 + 1) }
-            let isWhole = letter.value < 0xC0 || String(letter).decomposedStringWithCanonicalMapping.unicodeScalars.count == 1
+            let isWhole = letter.value < 0xC0 || Normalization.decomposed([letter]).count == 1
             guard !falls.isEmpty || !isWhole || end > start + 2 else { continue }
-            let text = String(decoding: original[start ..< end], as: UTF16.self).precomposedStringWithCanonicalMapping.unicodeScalars
+            let text = Normalization.composed(String(decoding: original[start ..< end], as: UTF16.self).unicodeScalars)
             if let first = text.first, first != letter, isWhole || text.count == 1 {
                 if face.glyph(for: first) != nil {
                     composed.append(start ..< end)

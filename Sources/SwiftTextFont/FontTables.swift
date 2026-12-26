@@ -268,7 +268,11 @@ public struct FontTables: Sendable {
             let record = offset + axes.count * axisSize + index * size
             guard let title = fvar.u16(record).flatMap(name) else { return nil }
             var place: [UInt32: Double] = [:]
-            for (index, axis) in axes.enumerated() { place[axis.tag] = fvar.fixed(record + 4 + index * 4) }
+            for (index, axis) in axes.enumerated() {
+                // Core Text cuts these to four decimals, but not places it is given (observed on macOS 27.0.1 with the styles of Skia).
+                let value = fvar.fixed(record + 4 + index * 4)
+                place[axis.tag] = value == axis.defaultValue ? value : value.map { ($0 * 10000).rounded(.down) / 10000 }
+            }
             // The number of its PostScript name is last, where records have room for that.
             let last = 4 + axes.count * 4, named = size >= last + 2 ? fvar.u16(record + last).flatMap(name) : nil
             return Instance(name: title, location: place, postScriptName: named)

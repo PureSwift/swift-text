@@ -32,7 +32,7 @@ public final class Typesetter: Sendable {
     private let words: WordFinder?
 
     /// Whether a user-perceived character starts at each unit; true at the end.
-    private let startsCharacter: [Bool]
+    let startsCharacter: [Bool]
 
     /// The advances of all glyphs of the characters before each unit, and at the end. Lines are broken
     /// by these, as Core Text's are, so a ligature's width counts as its first character's.
@@ -240,7 +240,7 @@ public final class Typesetter: Sendable {
     }
 
     /// Whether a unit is a space or line end, which may go past the end of a line.
-    private func isSpace(_ index: Int) -> Bool {
+    func isSpace(_ index: Int) -> Bool {
         guard let scalar = Unicode.Scalar(text.units[index]), scalar.properties.isWhitespace else { return false }
         // No-break spaces are part of the words beside them.
         return LineBreakProperty(scalar).lineBreakClass != .GL
@@ -396,8 +396,8 @@ public final class Typesetter: Sendable {
         return truncatedLine(range, width: width, at: truncation, token: token, offset: offset) ?? whole
     }
 
-    /// A line made wider or narrower to fit `width`, at its spaces first and then also between letters.
-    /// Letters that join, such as Arabic's, aren't moved apart. The spaces at its end take no room.
+    /// A line made wider or narrower to fit `width`: at its spaces first and then also between letters, but for Arabic ones, which
+    /// a longer line joins before there is room anywhere else. The spaces at its end take no room. A line of nothing else stays as it is.
     ///
     /// - Parameter factor: How much of the difference to make up, from `0` for none to `1` for all.
     public func justifiedLine(_ range: Range<Int>, width: Double, factor: Double = 1, offset: Double = 0) -> Line {
@@ -405,6 +405,7 @@ public final class Typesetter: Sendable {
         guard factor > 0 else { return line(range, offset: offset) }
         var parts = parts(of: range, offset: offset)
         let content = contentEnd(of: range)
+        guard content > range.lowerBound else { return line(range, offset: offset) }
         for number in parts.indices where parts[number].range.upperBound > content {
             for position in parts[number].glyphs.indices where parts[number].glyphs[position].stringIndex >= content {
                 parts[number].glyphs[position].advance = 0
@@ -415,44 +416,9 @@ public final class Typesetter: Sendable {
 
         // Text before a tab stays where its stops put it.
         let start = tabs.last { range.lowerBound <= $0 && $0 < content }.map { $0 + 1 } ?? range.lowerBound
-        var spaces: [(part: Int, glyph: Int, size: Double)] = [], letters: [(part: Int, glyph: Int, size: Double)] = []
-        for number in parts.indices where parts[number].style.box == nil {
-            let run = parts[number], glyphs = run.glyphs
-            for position in glyphs.indices {
-                let index = glyphs[position].stringIndex
-                guard index >= start, index < content else { continue }
-                if isSpace(index) {
-                    spaces.append((number, position, abs(run.font.layoutSize)))
-                } else if position + 1 < glyphs.count, !Self.joiningScripts.contains(run.script) {
-                    // Between this and the glyph right of it, if that is another character's.
-                    let next = glyphs[position + 1].stringIndex
-                    let later = max(index, next)
-                    if next != index, next < content, !isSpace(next), (min(index, next) + 1 ... later).contains(where: { startsCharacter[$0] }) {
-                        letters.append((number, position, abs(run.font.layoutSize)))
-                    }
-                }
-            }
-        }
-        // Spaces alone, as far as they go; then letters too, a space half as much as between letters; and
-        // when letters are as far as they go, spaces alone again. All are parts of their fonts' sizes.
-        let most = extra < 0 ? (space: 2.75 / 64, letter: 5.5 / 64) : (space: 0.5, letter: 18.5 / 64)
-        let spaceSizes = spaces.reduce(0) { $0 + $1.size }, letterSizes = letters.reduce(0) { $0 + $1.size }
-        let left = letterSizes > 0 ? max(0, abs(extra) - spaceSizes * most.space) : 0
-        let share = left > 0 ? left / (letterSizes + spaceSizes / 2) : 0
-        let letterShare = spaceSizes > 0 ? min(share, most.letter) : share
-        let spaceShare = spaceSizes > 0 ? (abs(extra) - letterSizes * letterShare) / spaceSizes : 0
-        let sign: Double = extra < 0 ? -1 : 1
-        for space in spaces { parts[space.part].glyphs[space.glyph].advance += sign * space.size * spaceShare }
-        for letter in letters { parts[letter.part].glyphs[letter.glyph].advance += sign * letter.size * letterShare }
+        justify(&parts, by: extra, in: start ..< content)
         return line(range, of: parts.map { LinePart(run: $0) })
     }
-
-    /// The scripts whose letters join those beside them.
-    private static let joiningScripts: Set<String> = [
-        "Adlm", "Arab", "Aran", "Mand", "Mong", "Nkoo", "Ougr", "Phag", "Phlp", "Rohg", "Sogd", "Syrc",
-        // Joined by a line above the letters.
-        "Beng", "Deva", "Guru",
-    ]
 
     private func part(_ range: Range<Int>, of run: GlyphRun, _ item: TextShaper.Item, level: UInt8) -> GlyphRun {
         if level == run.level, range == run.range { return run }
@@ -464,7 +430,11 @@ public final class Typesetter: Sendable {
             // Each side of a ligature is shaped as if the other weren't there.
             return shaper.shape(item, of: text, joins: level != run.level)
         }
-        let part = run.part(range)
+        var part = run.part(range)
+        if endsInside, isUnsafe[range.upperBound], !run.isRightToLeft, run.style.box == nil, let last = part.glyphs.last, startsCharacter[last.stringIndex],
+           last.advance != 0, text.units[last.stringIndex] >= 0x20 {
+            part.kerningAtEnd = last.advance - last.addedRoom - run.font.advance(of: last.id)
+        }
         if startsInside && isUnsafe[range.lowerBound] || endsInside && isUnsafe[range.upperBound] {
             // Kerning with the next line stays, but not a glyph chosen for it.
             let alone = shaper.shape(item, of: text)

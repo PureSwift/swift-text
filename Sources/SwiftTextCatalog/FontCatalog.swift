@@ -182,9 +182,9 @@ public final class FontCatalog: Sendable {
         var style = english(.style, .styleLanguage) ?? "Regular", fullName = english(.fullName, .fullNameLanguage) ?? "\(family) \(style)"
         var location = FontLocation(.file(path), index: index & 0xFFFF)
         func number(_ key: Pattern.Key) -> Double? { pattern.double(for: key) ?? pattern.integer(for: key).map(Double.init) }
-        let weightClass = number(.weight).map(FontCatalog.weightClass) ?? 400
+        var weightClass: Double? = number(.weight).map(FontCatalog.weightClass) ?? 400
         var traits = FontTraits(slant: (number(.slant) ?? 0) > 0 ? FontTraits.italicSlant : 0)
-        traits.setWeight(FontTraits.weight(class: weightClass))
+        traits.setWeight(FontTraits.weight(class: weightClass ?? 400))
         traits.setWidth((FontTraits.width(class: FontTraits.widthClass(percent: number(.width) ?? 100)) * 10).rounded() / 10)
         if traits.slant > 0 { traits.kinds.insert(.italic) }
         if (number(.spacing) ?? 0) >= 90 { traits.kinds.insert(.monospaced) }
@@ -194,6 +194,8 @@ public final class FontCatalog: Sendable {
             // The place that is the default is the font's own.
             guard tables.isVaried, let varied = tables.variedPostScriptName else { return nil }
             (name, style, fullName, location.variations) = (varied, tables.style ?? style, tables.fullName ?? varied, tables.variations)
+            // FontConfig has weights only of axes that go by classes, which Skia's doesn't.
+            (traits, weightClass) = tables.classedTraits
         } else if pattern.isVariable == true {
             // Listed for its axes; its default is listed too.
             return nil

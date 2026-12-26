@@ -1,5 +1,9 @@
 #if Shaping
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 import SwiftText
 import SwiftTextFont
 

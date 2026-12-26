@@ -16,7 +16,7 @@ struct AccentPlaces {
     private(set) var overhang: Float = 0
 
     /// The scripts whose accents are placed like this. Others have rules of their own.
-    private static let scripts: Set<String> = ["Latn", "Grek", "Cyrl", "Armn", "Geor", "Copt", "Goth", "Cher", "Hebr", "Zyyy", "Zinh"]
+    private static let scripts: Set<String> = ["Latn", "Grek", "Cyrl", "Armn", "Geor", "Copt", "Goth", "Cher", "Hebr", "Hani", "Hira", "Kana", "Hang", "Bopo", "Zyyy", "Zinh"]
 
     /// `nil` where the text has no accents, or the script or the font has other ways to place them.
     init?(_ face: FontFace, script: String, units: [UInt16], range: Range<Int>) {
@@ -28,14 +28,20 @@ struct AccentPlaces {
 
     /// Which side of a letter an accent is at.
     private enum Side {
-        case over, above, below, attachedBelow, aboveRight, attachedAboveRight, doubleAbove, doubleBelow, around
+        case over, above, below, attachedBelow, aboveRight, attachedAboveRight, doubleAbove, doubleBelow, aboveLeft, belowLeft, belowRight, voicing, around
 
         /// By the combining class of a character; `nil` for one that isn't placed.
         init?(_ scalar: Unicode.Scalar) {
             switch scalar.properties.canonicalCombiningClass.rawValue {
             case 1: self = .over
+            // Kana's marks for voiced sounds.
+            case 8: self = .voicing
             case 202: self = .attachedBelow
             case 216: self = .attachedAboveRight
+            // These are for the tones of ideographs.
+            case 218: self = .belowLeft
+            case 222: self = .belowRight
+            case 228: self = .aboveLeft
             case 220, 240: self = .below
             case 230: self = .above
             case 232: self = .aboveRight
@@ -69,9 +75,13 @@ struct AccentPlaces {
         case free
     }
 
+    /// Whether it is a Cyrillic sign for thousands or millions.
+    private func isNumeralSign(_ glyph: ShapedItem.Glyph) -> Bool { [0x488, 0x489].contains(units[glyph.cluster]) }
+
     private func kind(of glyph: ShapedItem.Glyph) -> Kind {
         // One that the font had no place for on its letter is where the pen is.
         if face.placesMarks, glyph.xOffset != 0 || glyph.yOffset != 0 { return .anchored }
+        if isNumeralSign(glyph) { return .free }
         if face.tables.glyphClass(of: Int(glyph.glyph)) == 1 {
             // HarfBuzz leaves out tables known to be wrong, as Courier New's, and then such an accent has no advance.
             return !face.placesMarks || glyph.xAdvance != 0 || face.horizontalAdvance(of: glyph.glyph) == 0 ? .spacing : .free
@@ -138,6 +148,8 @@ struct AccentPlaces {
         pen = letter.xAdvance
         /// The farthest that one is placed.
         var farthest = 0.0
+        /// How far marks for voiced sounds reach past the letter.
+        var added = 0.0
         /// How far what is around the letter moves it.
         var moved = 0.0
         for index in first + 1 ..< end {
@@ -153,16 +165,31 @@ struct AccentPlaces {
                 middle += advance
             case .free where side == .around:
                 guard let known = box, let own = face.bounds(of: letter.glyph) else { continue }
-                // The letter is in the middle of it, and starts later if it is narrower.
-                let shift = max(0, (mark.right - mark.left - own.left - own.right) / 2 - moved)
+                // QUIRK: The Cyrillic signs for thousands and millions start where what shows of the letter does, at its lower left, though they go around that
+                // place. Observed on macOS 27.0.1 with six letters in six fonts; `AccentTests` pins it.
+                let isCorner = isNumeralSign(glyphs[index])
+                // The letter is in the middle of any other, and starts later if it is narrower.
+                let shift = max(0, (isCorner ? -mark.left - own.left : (mark.right - mark.left - own.left - own.right) / 2) - moved)
                 moved += shift
                 for index in first ..< index { glyphs[index].xOffset += Float(shift) }
                 origin += shift
                 (x, y) = (origin + (own.left + own.right - mark.left - mark.right) / 2, (known.bottom + known.top - mark.bottom - mark.top) / 2)
+                if isCorner { (x, y) = (origin + own.left, known.bottom) }
                 // It has room for itself and what is empty at the letter's right.
-                let width = max(Double(pen), x + mark.right + max(0, advance - own.right))
+                let width = max(Double(pen) + (isCorner ? moved : 0), x + mark.right + max(0, advance - own.right))
                 (glyphs[index].xAdvance, glyphs[index].xOffset, glyphs[index].yOffset) = (Float(width) - pen, Float(x) - pen, Float(y))
                 pen = Float(width)
+                middle = origin + width / 2
+            case .free where side == .voicing:
+                // QUIRK: It starts where what shows of the letter ends, at its lower right, and has as much room as it reaches from there. Observed on
+                // macOS 27.0.1 with five letters in five fonts; `AccentTests` pins it.
+                guard let own = face.bounds(of: letter.glyph) else { continue }
+                x = origin + own.right + added
+                let width = Double(pen) + mark.right
+                (glyphs[index].xAdvance, glyphs[index].xOffset, glyphs[index].yOffset) = (Float(mark.right), Float(x) - pen, Float(own.bottom))
+                pen = Float(width)
+                added += mark.right
+                y = own.bottom
                 middle = origin + width / 2
             case .free:
                 if let letter = box {
@@ -170,21 +197,28 @@ struct AccentPlaces {
                     let gap = letter.top >= metrics.capHeight ? metrics.capHeight / 8 : metrics.xHeight / 5
                     switch side {
                     case .over: y = (metrics.capHeight - mark.bottom - mark.top) / 2
-                    case .above, .aboveRight: y = letter.top + gap - mark.bottom
+                    case .above, .aboveRight, .aboveLeft: y = letter.top + gap - mark.bottom
                     case .attachedAboveRight: y = letter.top - mark.bottom
                     case .doubleAbove: y = max(letter.top, next?.top ?? letter.top) + gap - mark.bottom
-                    case .below: y = letter.bottom - gap - mark.top
+                    case .below, .belowLeft, .belowRight: y = letter.bottom - gap - mark.top
                     case .attachedBelow: y = letter.bottom - mark.top
-                    case .around: break
+                    case .voicing, .around: break
                     case .doubleBelow: y = min(letter.bottom, next?.bottom ?? letter.bottom) - gap - mark.top
                     }
                 }
                 switch side {
-                case .aboveRight, .attachedAboveRight: x = box.map { origin + $0.right - mark.right } ?? x
+                case .aboveRight, .attachedAboveRight, .belowRight: x = box.map { origin + $0.right - mark.right } ?? x
+                case .aboveLeft, .belowLeft: x = box.map { origin + $0.left - mark.left } ?? x
                 case .doubleAbove, .doubleBelow: x = origin + advance - (mark.left + mark.right) / 2
                 default: break
                 }
                 (glyphs[index].xAdvance, glyphs[index].xOffset, glyphs[index].yOffset) = (0, Float(x) - pen, Float(y))
+                if side == .aboveLeft || side == .belowLeft, let own = face.bounds(of: letter.glyph) {
+                    // One that is wider than the letter leaves as much room at its right as the letter does.
+                    let width = max(pen, Float(x + mark.right + advance - own.right))
+                    glyphs[index].xAdvance = width - pen
+                    pen = width
+                }
                 farthest = max(farthest, x)
             }
             // The next is beyond it.

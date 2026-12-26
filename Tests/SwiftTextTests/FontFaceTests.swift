@@ -94,6 +94,26 @@ import CoreText
         }
     }
 
+    /// Skia's kern table has changes for bolder, lighter, wider and narrower letters.
+    @Test(arguments: [(0.4799, 1), (0.74, 0.81), (1.2, 1.3), (1.55, 1), (2.5, 0.95), (3.1999, 1.3)] as [(Double, Double)])
+    func variedKerning(weight: Double, width: Double) throws {
+        let path = "/System/Library/Fonts/Supplemental/Skia.ttf"
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        let data = try #require(NSData(contentsOfFile: path)), start = try #require(CTFontManagerCreateFontDescriptorFromData(data))
+        let places = [FontFile.tag("wght"): weight, FontFile.tag("wdth"): width]
+        let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(start, [kCTFontVariationAttribute: places] as CFDictionary), 2048, nil)
+        let own = Font(face: try FontFace(path: path, variations: ["wght": weight, "wdth": width]), size: 2048), shaper = TextShaper()
+        func kerning(_ pair: String, _ width: (String) -> Double) -> Double { width(pair) - pair.reduce(0) { $0 + width(String($1)) } }
+        for pair in ["AV", "To", "Ty", "LT", "Wa", "P.", "Yo", "AT", "r.", "y,"] {
+            let theirs = kerning(pair) { text in
+                let attributes = [kCTFontAttributeName: font, kCTTrackingAttributeName: 0] as CFDictionary
+                return CTLineGetTypographicBounds(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes)), nil, nil, nil)
+            }
+            let ours = kerning(pair) { Typesetter(StyledText($0, style: TextStyle(font: own)), shaper: shaper).line(0 ..< $0.utf16.count).width }
+            #expect(theirs != 0 && abs(ours - theirs) < 0.01, "\(pair) \(ours) \(theirs)")
+        }
+    }
+
     @Test(arguments: files) func agreesWithCoreText(path: String) throws {
         let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL) as? [CTFontDescriptor] ?? []
         let file = try #require(FontFile(path: path))

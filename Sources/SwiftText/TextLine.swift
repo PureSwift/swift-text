@@ -24,13 +24,16 @@ public final class TextLine: Sendable {
 
     init(text: AttributedText, range: Range<Int>, offset: Double, line: Line, token: AttributedText? = nil, metrics: LineMetrics? = nil) {
         self.text = text
-        self.range = range
+        self.range = range.lowerBound ..< min(range.upperBound, line.caretEnd)
         self.offset = offset
         self.line = line
         self.token = token
         styled = metrics
         var runs = Self.runs(of: line, text, token: token ?? text)
-        if runs.reduce(0, { $0 + $1.range.count }) < range.count {
+        // Spaces that were left out at the line's end are of none.
+        let units = text.typesetter.text.units, end = runs.map(\.range.upperBound).max() ?? range.upperBound
+        let omitted = end < range.upperBound && units[end ..< range.upperBound].indices.allSatisfy(text.typesetter.isSpace) ? range.upperBound - end : 0
+        if runs.reduce(omitted, { $0 + $1.range.count }) < range.count {
             // Without a token, what was left out is of the run before it.
             let hasToken = token != nil && token !== text
             for index in runs.indices where !runs[index].isRightToLeft && !(hasToken && runs[index].isToken) {
@@ -222,6 +225,8 @@ public final class TextLine: Sendable {
         // may split it between the two: then half of the second's part is too little there, and too much after the
         // second.
         var offsets: [Int: Double] = [:]
+        // What goes to the left has its carets where its glyphs are.
+        if line.goesLeft { return offsets }
         for run in runs where !run.isRightToLeft && !run.isToken {
             for (previous, glyph) in zip(run.glyphs, run.glyphs.dropFirst()) where previous.kerning + glyph.kerning != 0 {
                 offsets[glyph.stringIndex] = (previous.kerning + glyph.kerning) / 2

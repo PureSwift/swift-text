@@ -27,7 +27,7 @@ struct VariedValues: Sendable {
     }
 
     /// How much an axis counts at a value: all of it at the peak, less towards the ends, and nothing past them.
-    private static func weight(of value: Double, from start: Double, peak: Double, to end: Double) -> Double {
+    static func weight(of value: Double, from start: Double, peak: Double, to end: Double) -> Double {
         if peak == 0 || start > peak || peak > end || (start < 0 && end > 0) || value == peak { return 1 }
         if value <= start || value >= end { return 0 }
         return value < peak ? (value - start) / (peak - start) : (end - value) / (end - peak)
@@ -37,12 +37,13 @@ struct VariedValues: Sendable {
     private static func rounded(_ place: Double) -> Double { (place * 16384).rounded() / 16384 }
 
     /// Where a face is on each axis, from -1 to 1 with the default at 0; `nil` if the font spreads its places in a way that isn't read here.
-    private static func place(of tables: FontTables) -> [Double]? {
+    static func place(of tables: FontTables) -> [Double]? {
         let avar = tables.table("avar")
         if let avar, avar.u16(0) != 1 { return nil }
         var record = 8
         return tables.axes.map { axis in
-            let value = tables.variations[axis.tag] ?? axis.defaultValue
+            // Places have 16 bits after the point, and Core Text drops the rest of one (observed on macOS 27.0.1).
+            let value = ((tables.variations[axis.tag] ?? axis.defaultValue) * 65536).rounded(.down) / 65536
             let side = value < axis.defaultValue ? axis.defaultValue - axis.minimum : axis.maximum - axis.defaultValue
             let place = side == 0 ? 0 : rounded((value - axis.defaultValue) / side)
             guard let avar, let count = avar.u16(record) else { return place }

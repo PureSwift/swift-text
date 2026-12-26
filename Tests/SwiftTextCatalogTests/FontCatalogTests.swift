@@ -72,6 +72,14 @@ private func path(_ name: String) -> String {
 /// One at a time, as registering changes the fonts of the whole program.
 @Suite(.serialized) struct FontCatalogTests {
 
+    /// A listed font has the traits that it has when it is open, wherever it is on its axes.
+    @Test func traitsOfNamedPlaces() throws {
+        let catalog = FontCatalog()
+        for entry in catalog.entries(ofFamily: "Skia") + catalog.entries(ofFamily: "STIX Two Text") where !entry.location.variations.isEmpty {
+            #expect(entry.traits == catalog.entry(at: entry.location)?.traits, "\(entry.name)")
+        }
+    }
+
     @Test func registering() throws {
         // FontConfig keeps its configuration until the process ends, with parts where the address sanitizer doesn't
         // find them on Linux. Letting it go at exit leaves only leaks of our own to report.

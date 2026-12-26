@@ -291,12 +291,24 @@ public final class TextShaper: Sendable {
     }
 
     private static func shape(_ key: ShapingCache.Key) -> ShapedItem {
-        // Controls are shaped as spaces, as few fonts have glyphs for them, and take no room.
-        let controls = Set(key.range.filter { index in
-            Unicode.Scalar(key.units[index]).map(\.isControl) ?? false
-        })
+        // QUIRK: Tabs and line ends are drawn by the font's glyphs for them, or as spaces if it has none, and take no room but for kerning. Letters are
+        // shaped as if other controls weren't there. Observed on macOS 27.0.1 with each control between two letters in nine fonts; `ControlTests` pins it.
         var units = key.units
-        for index in controls { units[index] = 0x20 }
+        let controls = Set(key.range.filter { Unicode.Scalar(units[$0])?.isControl ?? false })
+        let shown = units.indices.filter { !controls.contains($0) || Unicode.Scalar(units[$0])?.properties.isWhitespace == true }
+        if shown.count < units.count {
+            func place(_ index: Int) -> Int { shown.partitioningIndex { $0 >= index } }
+            var rest = key
+            rest.units = shown.map { units[$0] }
+            rest.range = place(key.range.lowerBound) ..< place(key.range.upperBound)
+            rest.ranged = key.ranged.map { RangedFeature(feature: $0.feature, range: place($0.range.lowerBound) ..< place($0.range.upperBound)) }
+            guard !rest.range.isEmpty else { return ShapedItem(glyphs: [], overhang: 0) }
+            let shaped = shape(rest)
+            var glyphs = shaped.glyphs
+            for index in glyphs.indices { glyphs[index].cluster = shown[glyphs[index].cluster] }
+            return ShapedItem(glyphs: glyphs, overhang: shaped.overhang)
+        }
+        for index in controls where Unicode.Scalar(units[index]).flatMap(key.face.glyph) == nil { units[index] = 0x20 }
 
         let script = Script(key.script) ?? .common
         // Letters made to run the other way are shaped as they are drawn, which is what HarfBuzz does, or as they are
@@ -373,11 +385,6 @@ public final class TextShaper: Sendable {
         if isVertical, direction == .leftToRight, key.face.tables.placesDownwards { VerticalText.setPlaces(&glyphs) { shape($0, .topToBottom) } }
         if isVertical { VerticalText.setMarks(&glyphs, of: key.units, key.face) }
         if isTurned { glyphs = turned(glyphs, of: key.units) }
-        if !controls.isEmpty {
-            for index in glyphs.indices where controls.contains(glyphs[index].cluster) {
-                glyphs[index].xAdvance = 0
-            }
-        }
         if key.script == "Thai" || key.script == "Laoo", glyphs.count > 1 {
             // Sara am is drawn in two parts, and the first goes before a tone mark written ahead of
             // it. Core Text gives that part the mark's index, so that indexes never go backward.
@@ -387,6 +394,12 @@ public final class TextShaper: Sendable {
         }
         if key.script == "Arab" || key.script == "Syrc" { separateLamAlef(&glyphs, of: key.units) }
         if !key.face.tables.kernsByPlaces { joinKerning(&glyphs) }
+        if !controls.isEmpty {
+            let tracking = key.face.shapedTracking
+            for index in glyphs.indices where controls.contains(glyphs[index].cluster) {
+                glyphs[index].xAdvance -= Float(key.face.horizontalAdvance(of: glyphs[index].glyph) + tracking)
+            }
+        }
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
     }
 
@@ -496,8 +509,8 @@ struct ShapingCache: Sendable {
     struct Key: Hashable, Sendable {
         let face: FontFace
         /// The item's text and a little on each side, and the item's range in it.
-        let units: [UInt16]
-        let range: Range<Int>
+        var units: [UInt16]
+        var range: Range<Int>
         let script: String
         let isRightToLeft: Bool
         let language: String?

@@ -31,6 +31,34 @@ extension FontTables {
         hasFeature("kern", in: "GPOS") || ["kern", "kerx", "morx", "mort"].allSatisfy { table($0) == nil }
     }
 
+    /// Whether its GSUB table treats letters of all scripts alike: it is for no script but simple ones, and has the same features with the same lookups for each.
+    ///
+    /// QUIRK: Core Text makes a run of the letters of each script in a font that doesn't, but for one with a morx table, which it shapes with instead.
+    /// Observed on macOS 27.0.1 with 207 installed fonts, and one whose GSUB was replaced by 356 others; `FontTablesTests` pins it.
+    public var treatsScriptsAlike: Bool {
+        guard table("morx") == nil, let table = table("GSUB"), let scripts = table.u16(4), let features = table.u16(6), let count = table.u16(scripts) else { return true }
+        let simple: Set = ["DFLT", "latn", "cyrl", "grek", "hani", "kana", "hebr", "armn", "geor", "cher", "ogam", "runr"]
+        /// A feature that a script has, and what it does.
+        struct Feature: Equatable { var tag: String?, lookups: [Int?] }
+        var first: [Feature]?
+        for index in 0 ..< count {
+            let record = scripts + 2 + index * 6
+            guard let tag = table.tag(record), simple.contains(tag), let offset = table.u16(record + 4) else { return false }
+            if count == 1 { return true }
+            // What it has for a language that it doesn't tell apart.
+            guard let language = table.u16(scripts + offset), language != 0 else { return false }
+            let list = scripts + offset + language + 4
+            let own = (0 ..< (table.u16(list) ?? 0)).map { number -> Feature in
+                guard let feature = table.u16(list + 2 + number * 2) else { return Feature(tag: nil, lookups: []) }
+                let record = features + 2 + feature * 6, start = features + (table.u16(record + 4) ?? 0)
+                return Feature(tag: table.tag(record), lookups: (0 ..< (table.u16(start + 2) ?? 0)).map { table.u16(start + 4 + $0 * 2) })
+            }
+            if let first, first != own { return false }
+            first = own
+        }
+        return true
+    }
+
     /// Whether letters are joined at places that go up and down, as in Nastaliq, by GPOS.
     public var joinsAtHeights: Bool { hasFeature("curs", in: "GPOS") }
 

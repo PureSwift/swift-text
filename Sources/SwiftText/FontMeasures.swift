@@ -65,6 +65,12 @@ extension Font {
     }
 
     /// What the shaper adds to each advance, in font units.
-    var shapedTracking: Double { face.table("morx") == nil ? face.tables.tracking(at: 12) : 0 }
+    var shapedTracking: Double { face.shapedTracking }
+}
+
+extension FontFace {
+
+    /// What the shaper adds to each advance, in font units.
+    var shapedTracking: Double { table("morx") == nil ? tables.tracking(at: 12) : 0 }
 }
 #endif

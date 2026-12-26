@@ -118,11 +118,14 @@ public final class TextShaper: Sendable {
     }
 
     /// The parts of a text that are shaped each on its own.
-    func items(in text: StyledText, directions: DirectionalText) -> [Item] {
+    ///
+    /// - Parameter finder: One that found some of the characters' faces before, if any.
+    func items(in text: StyledText, directions: DirectionalText, finder: FaceFinder? = nil) -> [Item] {
         var items: [Item] = []
         let scripts = ScriptItemizer.runs(in: text.units)
         var number = 0
-        var finder = FaceFinder(self)
+        var finder = finder ?? FaceFinder(self)
+        finder.skipOwn()
         for run in text.runs {
             // Characters are found within a style, so one whose parts differ in style is split.
             var index = run.range.lowerBound
@@ -205,6 +208,8 @@ public final class TextShaper: Sendable {
     ///   - kerns: Whether to add its style's kerning.
     func shape(_ item: Item, of text: StyledText, joins: Bool = true, within bounds: Range<Int>? = nil, kerns: Bool = true) -> GlyphRun {
         if let box = item.style.box { return boxes(item, box, of: text) }
+        // Kana and ideographs are the same beside anything, so they are only shaped once for all that they are beside.
+        let joins = joins && !text.units[item.range].allSatisfy { $0 >= 0x3001 && isAlone($0) }
         let context = joins ? context(of: item.range, in: text, within: bounds) : item.range
         var runs = [shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)]
         if kerns { Self.kern(&runs, of: text) }
@@ -338,7 +343,7 @@ public final class TextShaper: Sendable {
         let order = accents == nil ? nil : AccentOrder(units, range: key.range, face: key.face)
         if isVertical { accents = nil }
         // Most text has nothing of all that follows.
-        if order == nil, accents == nil, !isVertical, !key.isRightToLeft, controls.isEmpty, key.script == "Latn" || key.script == ScriptItemizer.common {
+        if order == nil, accents == nil, !isVertical, !key.isRightToLeft, controls.isEmpty, plainScripts.contains(key.script) {
             return plain(key, features, script)
         }
         let place = { (range: Range<Int>) in order?.range(range) ?? range }
@@ -420,6 +425,8 @@ public final class TextShaper: Sendable {
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
     }
 
+    /// The scripts whose letters are shaped with nothing of their own to do.
+    private static let plainScripts = ["Latn", ScriptItemizer.common, "Hani", "Hira", "Kana"]
     private static let latin = Script("Latn") ?? .common
     private static let noLanguage = Language("und")
 

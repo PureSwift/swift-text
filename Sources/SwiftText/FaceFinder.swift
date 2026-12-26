@@ -23,7 +23,7 @@ struct FaceFinder {
         self.style = style
     }
 
-    /// Goes on after characters that are all the style's own font's.
+    /// Goes on after characters that are all the style's own font's, or with another part of a text.
     mutating func skipOwn() { used = [] }
 
     /// The face of the next character.

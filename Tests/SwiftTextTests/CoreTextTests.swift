@@ -252,6 +252,8 @@ import Testing
     #if canImport(CoreText)
     @Test(arguments: SettingCase.all)
     func matchesCoreTextSettings(_ settingCase: SettingCase) {
+        // Arabic letters that are moved apart are joined as observed on macOS 27.0.1. On 26 they aren't; the saved answers are of 27.
+        if settingCase.font == Fixtures.arabic, settingCase.kerning != nil, ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 { return }
         Self.compare(Self.set(settingCase), CoreTextLine.set(settingCase), settingCase)
     }
 

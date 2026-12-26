@@ -25,6 +25,9 @@ public struct GlyphRun: Hashable, Sendable {
     /// From left to right, whichever way the text reads.
     public internal(set) var glyphs: [Glyph]
 
+    /// How much of its last glyph's advance is the font's kerning to the first of the run at its right.
+    var kerningAtEnd = 0.0
+
     /// How far the font, or the style's box, goes above the baseline.
     public var ascent: Double { style.box?.ascent ?? font.ascent }
 
@@ -69,7 +72,7 @@ public struct Glyph: Hashable, Sendable {
 /// Turns text into glyphs.
 ///
 /// Text is split where its style, script or font changes, each character the style's font lacks
-/// going to a fallback font, and each part is shaped by HarfBuzz. What was shaped is kept, so text
+/// going to a fallback font, and is shaped by HarfBuzz, parts beside each other in one font together. What was shaped is kept, so text
 /// measured again and again is shaped once. A shaper can be used from several threads at once.
 ///
 /// To break text into lines, and put text that mixes directions in order, use a ``Typesetter``.
@@ -90,7 +93,7 @@ public final class TextShaper: Sendable {
     ///
     /// - Parameter direction: The direction of its paragraphs.
     public func shape(_ text: StyledText, direction: WritingDirection = .natural) -> [GlyphRun] {
-        items(in: text, directions: DirectionalText(text.units, direction: direction)).map { shape($0, of: text) }
+        shape(items(in: text, directions: DirectionalText(text.units, direction: direction)), of: text).runs
     }
 
     // MARK: Splitting
@@ -159,12 +162,27 @@ public final class TextShaper: Sendable {
     /// How many characters on each side of an item HarfBuzz looks at, which is no more than five.
     private static let contextLength = 10
 
-    /// - Parameter joins: Whether letters at the item's ends join those beside it in the text.
-    func shape(_ item: Item, of text: StyledText, joins: Bool = true) -> GlyphRun {
+    /// - Parameters:
+    ///   - joins: Whether letters at the item's ends join those beside it in the text.
+    ///   - bounds: Where the text is that they may join, if not all of it.
+    func shape(_ item: Item, of text: StyledText, joins: Bool = true, within bounds: Range<Int>? = nil) -> GlyphRun {
         if let box = item.style.box { return boxes(item, box, of: text) }
-        let contextLength = joins ? Self.contextLength : 0
-        let context = max(0, item.range.lowerBound - contextLength)
-            ..< min(text.units.count, item.range.upperBound + contextLength)
+        let context = joins ? context(of: item.range, in: text, within: bounds) : item.range
+        return shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)
+    }
+
+    /// An item's text and a little on each side.
+    func context(of range: Range<Int>, in text: StyledText, within bounds: Range<Int>?) -> Range<Int> {
+        let bounds = bounds ?? text.units.indices
+        return max(bounds.lowerBound, range.lowerBound - Self.contextLength) ..< min(bounds.upperBound, range.upperBound + Self.contextLength)
+    }
+
+    /// An item's glyphs, whose clusters are indexes of its context.
+    ///
+    /// - Parameters:
+    ///   - features: What to ask of the font for all of it.
+    ///   - ranged: What to ask for parts of it.
+    func shaped(_ item: Item, _ context: Range<Int>, of text: StyledText, features: [FontFeature], ranged: [RangedFeature] = []) -> ShapedItem {
         let key = ShapingCache.Key(
             face: item.face,
             units: Array(text.units[context]),
@@ -172,16 +190,18 @@ public final class TextShaper: Sendable {
             script: item.script,
             isRightToLeft: item.level % 2 == 1,
             language: item.style.language,
-            features: item.style.features + (item.style.kerning == 0 ? [FontFeature("kern", 0)] : [])
+            features: features,
+            ranged: ranged
         )
         // Shaped outside the lock: two threads may both shape a text new to them, to the same glyphs.
-        let shaped: ShapedItem
-        if let known = cache.withLock({ $0[key] }) {
-            shaped = known
-        } else {
-            shaped = Self.shape(key)
-            cache.withLock { $0[key] = shaped }
-        }
+        if let known = cache.withLock({ $0[key] }) { return known }
+        let shaped = Self.shape(key)
+        cache.withLock { $0[key] = shaped }
+        return shaped
+    }
+
+    /// An item drawn by glyphs whose clusters are indexes of a context.
+    func shape(_ item: Item, of text: StyledText, as shaped: ShapedItem, in context: Range<Int>) -> GlyphRun {
         let font = font(item.face, for: item.style.font)
         let scale = font.scale
         var glyphs = shaped.glyphs.map { glyph in
@@ -244,7 +264,8 @@ public final class TextShaper: Sendable {
         let shaped = key.face.shaping.shape(
             utf16: units,
             range: key.range,
-            features: features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) },
+            features: features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) }
+                + key.ranged.compactMap { try? Feature(tag: $0.feature.tag, value: UInt32(clamping: $0.feature.value), range: $0.range) },
             direction: key.isRightToLeft && !isTurned ? .rightToLeft : .leftToRight,
             script: script,
             // Without a language HarfBuzz would take the process's, and shape differently by locale.
@@ -323,7 +344,7 @@ public final class TextShaper: Sendable {
         return turned
     }
 
-    private static func scalar(at index: Int, in units: [UInt16]) -> Unicode.Scalar? {
+    static func scalar(at index: Int, in units: [UInt16]) -> Unicode.Scalar? {
         if UTF16.isLeadSurrogate(units[index]), index + 1 < units.count, UTF16.isTrailSurrogate(units[index + 1]) {
             return UTF16.decode(UTF16.EncodedScalar([units[index], units[index + 1]]))
         }
@@ -360,6 +381,8 @@ struct ShapingCache: Sendable {
         let isRightToLeft: Bool
         let language: String?
         let features: [FontFeature]
+        /// The features asked of parts of the units.
+        var ranged: [RangedFeature] = []
     }
 
     private let limit: Int

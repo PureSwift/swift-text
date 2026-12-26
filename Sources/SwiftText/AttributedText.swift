@@ -229,6 +229,10 @@ public final class AttributedText: Sendable {
         if attributes.goesByHeight { return vertical(run, shaper, units, isUpright: attributes.isVertical) }
         let font = attributes.font, own = font.addedTracking
         guard own != 0 || font.tracksFallbacks || units[run.range].contains(where: mayBePicture) else { return [run] }
+        // Each of these is a character that shows, and its own font's.
+        if font.face.hasFirst(units[run.range]), units[run.range].allSatisfy({ 0x20 ..< 0x7F ~= $0 || $0 >= 0xA0 && $0 != 0xAD }) {
+            return [StyleRun(range: run.range, style: adding(own, to: run.style))]
+        }
         var finder = FaceFinder(shaper), known: [FontFace: Double] = [:]
         finder.start(run.style)
         func tracking(_ character: Character) -> Double {

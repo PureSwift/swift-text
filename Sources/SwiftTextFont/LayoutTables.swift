@@ -31,6 +31,33 @@ extension FontTables {
         hasFeature("kern", in: "GPOS") || ["kern", "kerx", "morx", "mort"].allSatisfy { table($0) == nil }
     }
 
+    /// Whether letters are joined at places that go up and down, as in Nastaliq, by GPOS.
+    public var joinsAtHeights: Bool { hasFeature("curs", in: "GPOS") }
+
+    /// Whether GPOS has places for accents, on some letters at least.
+    public var placesMarks: Bool { hasFeature("mark", in: "GPOS") }
+
+    /// Whether letters are kerned by GPOS.
+    public var kernsByPlaces: Bool { hasFeature("kern", in: "GPOS") }
+
+    /// Whether GPOS has places for glyphs that go down: kerning, or less room for some.
+    public var placesDownwards: Bool { ["vkrn", "vpal", "vhal"].contains { hasFeature($0, in: "GPOS") } }
+
+    /// What GDEF has a glyph as: 1 for a letter, 2 for a ligature, 3 for a mark, or 0; `nil` where it classes none.
+    public func glyphClass(of glyph: Int) -> Int? {
+        guard let table = table("GDEF"), let classes = table.u16(4), classes != 0, let format = table.u16(classes) else { return nil }
+        if format == 1 {
+            guard let first = table.u16(classes + 2), let count = table.u16(classes + 4) else { return nil }
+            return first ..< first + count ~= glyph ? table.u16(classes + 6 + (glyph - first) * 2) : 0
+        }
+        guard let count = table.u16(classes + 2) else { return nil }
+        for index in 0 ..< count {
+            let range = classes + 4 + index * 6
+            if let first = table.u16(range), let last = table.u16(range + 2), first <= last, first ... last ~= glyph { return table.u16(range + 4) }
+        }
+        return 0
+    }
+
     private func hasFeature(_ tag: String, in name: String) -> Bool {
         guard let table = table(name), let list = table.u16(6), let count = table.u16(list) else { return false }
         return (0 ..< count).contains { table.tag(list + 2 + $0 * 6) == tag }

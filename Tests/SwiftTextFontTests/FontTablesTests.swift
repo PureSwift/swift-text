@@ -87,7 +87,7 @@ import CoreText
         let plain = try metrics(file())
         #expect(plain.capHeight == 1357 && plain.xHeight == 1036)
         #expect(try metrics(file(), without: "O").capHeight == 1339)
-        #expect(try #require(FontTables(file: file())).metrics.capHeight == 0)
+        #expect(try #require(FontTables(file: file())).metrics.capHeight == 711)
         var table = [UInt8](repeating: 0, count: 96)
         (table[87], table[89]) = (50, 70)
         let told = try metrics(file(["OS/2": table]))
@@ -101,6 +101,38 @@ import CoreText
         trak += words(10, 0, 20, 0) + words(100, -3)
         let tables = try #require(FontTables(file: file(["trak": trak])))
         #expect([5, 10, 15, 20, 90].map(tables.tracking) == [100, 100, 48, -3, -3])
+    }
+
+    /// A height below 0 counts, and a font that gives none, and has no letters to measure, has parts of its ascent.
+    @Test func letterHeights() throws {
+        let hhea = words(1, 0, 830, -535, 0), os2 = [UInt8](repeating: 0, count: 86) + words(-1024, 0)
+        let given = try #require(FontTables(file: file(["hhea": hhea, "OS/2": os2]))), none = try #require(FontTables(file: file(["hhea": hhea])))
+        #expect(given.metrics.xHeight == -1024 && given.metrics.capHeight == 737)
+        #expect(none.metrics.xHeight == 553 && none.metrics.capHeight == 737)
+        let measured = try #require(FontTables(file: file(["hhea": hhea]), letterHeight: { $0 == "H" ? 700 : $0 == "O" ? 711 : 0 }))
+        #expect(measured.metrics.capHeight == 705 && measured.metrics.xHeight == 553)
+    }
+
+    /// Letters and an underline that get taller up an axis from 100 to 900, and not below its default, 400.
+    @Test func variedHeights() throws {
+        let fvar = words(1, 0, 16, 2, 1, 20, 0, 8) + Array("wght".utf8) + words(100, 0, 400, 0, 900, 0, 0, 256)
+        let rows = words(4, 1, 1, 0) + words(41, 10, -20, 7)
+        let store = words(1, 0, 12, 1, 0, 22) + words(1, 1) + words(0, 16384, 16384) + rows
+        var records: [UInt8] = []
+        for (row, tag) in ["xhgt", "unds", "undo", "zzzz"].enumerated() { records += Array(tag.utf8) + words(0, row) }
+        let mvar = words(1, 0, 0, 8, 4, 12 + records.count) + records + store
+        let os2 = [UInt8](repeating: 0, count: 86) + words(500, 700), post = [UInt8](repeating: 0, count: 8) + words(-100, 50)
+        let tables = try #require(FontTables(file: file(["fvar": fvar, "MVAR": mvar, "OS/2": os2, "post": post])))
+        func heights(_ tables: FontTables) -> [Double] { [tables.metrics.xHeight, tables.metrics.capHeight, tables.underline?.position ?? 0, tables.underline?.thickness ?? 0] }
+        #expect(heights(tables) == [500, 700, -100, 50])
+        let top = tables.at([FontFile.tag("wght"): 900]), half = top.at([FontFile.tag("wght"): 650])
+        #expect(heights(top) == [541, 700, -120, 60])
+        // Heights of letters are whole units, and are changed from the font's own wherever it was before.
+        #expect(heights(half) == [521, 700, -110, 55] && heights(top.at([:])) == heights(tables))
+        #expect(heights(tables.at([FontFile.tag("wght"): 200])) == heights(tables))
+        // A table that ends early changes nothing.
+        let cut = try #require(FontTables(file: file(["fvar": fvar, "MVAR": Array(mvar.prefix(60)), "OS/2": os2, "post": post]), variations: [FontFile.tag("wght"): 900]))
+        #expect(heights(cut) == heights(tables))
     }
 
     /// One axis from 100 to 900 with 400 as its default, whose place halfway up counts as three quarters.

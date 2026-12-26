@@ -12,8 +12,10 @@ public struct FontTables: Sendable {
     public let unitsPerEm: Int
     /// How many glyphs there are.
     public let glyphCount: Int
-    /// The face's heights, in units.
-    public let metrics: Metrics
+    /// The face's heights where it is on its axes, in units.
+    public private(set) var metrics: Metrics
+    /// The heights of its capital and small letters.
+    private let letterHeights: (capital: LetterHeight, small: LetterHeight)
 
     /// The font's named places, with where each is by its axes' tags.
     public let instances: [Instance]
@@ -54,6 +56,18 @@ public struct FontTables: Sendable {
         public var capHeight = 0.0, xHeight = 0.0
     }
 
+    /// A height of letters at the axes' defaults, or 0 where the font doesn't give it, and the one it has where that and what the axes add are 0.
+    private struct LetterHeight: Sendable {
+        var given: Double, measured: Double
+
+        /// With what the axes add, which is rounded alone, as Core Text does. Observed on macOS 27.0.1 with SF Compact and New York, whose
+        /// small letters have a height of 0 to which the axes add.
+        func changed(by change: Double) -> Double {
+            let height = given + change.rounded()
+            return height == 0 ? measured : height
+        }
+    }
+
     private struct Name: Sendable { var id: Int, language: String?, rank: Int, string: String }
 
     /// Reads a face, with places on axes by tag; nil if it lacks the tables every font has.
@@ -77,21 +91,45 @@ public struct FontTables: Sendable {
             metrics.lineGap = hhea.i16(8) ?? 0
         }
         /// A height from OS/2, else one between that of a flat letter and that of a round one, which is taller. Core Text takes the middle, in whole units
-        /// (observed on macOS 27.0.1 with Skia, three of its styles and AppleMyungjo).
-        func height(_ offset: Int, _ flat: Unicode.Scalar, _ round: Unicode.Scalar) -> Double {
-            if let height = table("OS/2")?.i16(offset), height > 0 { return Double(height) }
+        /// (observed on macOS 27.0.1 with Skia, three of its styles and AppleMyungjo). A font that has neither letter has a part of its ascent (observed
+        /// there with 30 fonts of symbols and of Arabic and Indic letters).
+        func height(_ offset: Int, _ flat: Unicode.Scalar, _ round: Unicode.Scalar, part: (Int, Int)) -> LetterHeight {
+            let given = Double(table("OS/2")?.i16(offset) ?? 0)
+            guard given == 0 else { return LetterHeight(given: given, measured: given) }
             let heights = [letterHeight(flat), letterHeight(round)].filter { $0 > 0 }
-            return heights.isEmpty ? 0 : (heights.reduce(0, +) / Double(heights.count)).rounded(.down)
+            guard !heights.isEmpty else { return LetterHeight(given: 0, measured: Double(metrics.ascent * part.0 / part.1)) }
+            return LetterHeight(given: 0, measured: (heights.reduce(0, +) / Double(heights.count)).rounded(.down))
         }
-        metrics.capHeight = height(88, "H", "O")
-        metrics.xHeight = height(86, "x", "o")
+        letterHeights = (height(88, "H", "O", part: (8, 9)), height(86, "x", "o", part: (2, 3)))
         self.metrics = metrics
+        varyMetrics()
     }
 
     private init(_ other: FontTables, at place: [UInt32: Double]) {
         (file, face, unitsPerEm, glyphCount, axes) = (other.file, other.face, other.unitsPerEm, other.glyphCount, other.axes)
-        (metrics, instances, names, trackings) = (other.metrics, other.instances, other.names, other.trackings)
+        (metrics, letterHeights) = (other.metrics, other.letterHeights)
+        (instances, names, trackings) = (other.instances, other.names, other.trackings)
         location = axes.map { min(max(place[$0.tag] ?? $0.defaultValue, $0.minimum), $0.maximum) }
+        varyMetrics()
+    }
+
+    /// Has the heights of letters be those of where this is on the axes.
+    private mutating func varyMetrics() {
+        let changes = metricChanges("cpht", "xhgt") ?? [0, 0]
+        (metrics.capHeight, metrics.xHeight) = (letterHeights.capital.changed(by: changes[0]), letterHeights.small.changed(by: changes[1]))
+    }
+
+    /// What the place on the axes adds to some of the font's measures, by the tags MVAR has for them; `nil` if it adds nothing to any.
+    private func metricChanges(_ names: String...) -> [Double]? {
+        guard isVaried, let table = table("MVAR"), table.u16(0) == 1, let size = table.u16(6), let count = table.u16(8), let store = table.u16(10),
+              let values = VariedValues(table, store: store, of: self) else { return nil }
+        let tags = names.map(FontFile.tag)
+        var changes = [Double](repeating: 0, count: tags.count)
+        for record in (0 ..< count).map({ 12 + $0 * size }) {
+            guard let tag = table.u32(record), let index = tags.firstIndex(of: tag), let outer = table.u16(record + 4), let inner = table.u16(record + 6) else { continue }
+            changes[index] = values.change(outer: outer, inner: inner)
+        }
+        return changes
     }
 
     /// The same face elsewhere on its axes, for its names and traits.
@@ -284,9 +322,10 @@ public struct FontTables: Sendable {
         return angle == 0 && (table("head")?.u16(44) ?? 0) & 2 != 0 ? -15 : angle
     }
 
-    /// The post table's underline, in units: its middle's height and its thickness; nil where it is left at 0.
+    /// The post table's underline where this is on the axes, in units: its middle's height and its thickness; nil where it is left at 0.
     public var underline: (position: Double, thickness: Double)? {
         guard let post = table("post"), let position = post.i16(8), let thickness = post.i16(10), position != 0 || thickness != 0 else { return nil }
-        return (Double(position), Double(thickness))
+        let changes = metricChanges("undo", "unds") ?? [0, 0]
+        return (Double(position) + changes[0], Double(thickness) + changes[1])
     }
 }

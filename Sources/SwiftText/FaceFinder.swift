@@ -1,0 +1,55 @@
+#if Shaping
+/// Finds what each character of a text is drawn in, one after the other: the style's own font if it has it, else one that stands in for it.
+///
+/// QUIRK: Up to the next character that the style's own font has, one that stood in for it before does so again for all it has, so that ideographs
+/// after kana are in the font of those. Observed on macOS 27.0.1 with 90 texts in three fonts, and with 8 attributes that change in them.
+struct FaceFinder {
+    private let shaper: TextShaper
+    private var style: TextStyle?
+    /// Where characters of one scalar went that a font lacks, as most text has few of them many times.
+    private var others: [Unicode.Scalar: FontFace] = [:]
+    /// The fonts that the characters since the last one of the style's own font went to.
+    private var used: [FontFace] = []
+
+    init(_ shaper: TextShaper) { self.shaper = shaper }
+
+    /// Goes on with characters of a style. One that only differs in what is between them, as where some have tracking, is the same.
+    mutating func start(_ style: TextStyle) {
+        var style = style
+        (style.kerning, style.features, style.stopsAtZero) = (nil, [], true)
+        if style == self.style { return }
+        used = []
+        if style.font.face != self.style?.font.face || style.language != self.style?.language { others = [:] }
+        self.style = style
+    }
+
+    /// The face of the next character.
+    ///
+    /// - Parameter scalar: The only scalar of the character, if it has one.
+    mutating func face(for scalar: Unicode.Scalar?, _ character: () -> Character) -> FontFace? {
+        guard let style else { return nil }
+        let own = style.font.face
+        if let scalar, !scalar.needsGlyph || own.glyph(for: scalar) != nil {
+            if !used.isEmpty { used = [] }
+            return own
+        }
+        let found: FontFace
+        if let scalar, let known = others[scalar] {
+            found = known
+        } else {
+            found = shaper.face(for: character(), in: style)
+            if let scalar { others[scalar] = found }
+        }
+        if found == own { used = [] }
+        // Emoji are only drawn as pictures where they are found to be.
+        guard found != own, found != used.first, !found.hasPictures else { return found }
+        let character = character()
+        let face = used.first { $0.covers(character) } ?? found
+        // A font with a box for every character would keep all that follow.
+        if !used.contains(face), !face.hasEveryCharacter { used.append(face) }
+        // A joiner or a variation selector at its end is the style's own font's.
+        if scalar == nil, character.unicodeScalars.last?.needsGlyph == false { used = [] }
+        return face
+    }
+}
+#endif

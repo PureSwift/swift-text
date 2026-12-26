@@ -24,20 +24,18 @@ public struct Line: Sendable {
     /// How much of its width is spaces at its end.
     public let trailingWhitespaceWidth: Double
 
-    /// Where its user-perceived characters start in the text.
-    private let characters: [Int]
-    private let units: [UInt16]
+    /// What knows of its characters.
+    private let typesetter: Typesetter
 
     /// - Parameter omitted: How many units before its range's end the last caret is.
-    init(range: Range<Int>, omitted: Int = 0, runs: [PlacedRun], isRightToLeft: Bool, trailingWhitespaceWidth: Double, characters: [Int],
-         units: [UInt16]) {
+    init(range: Range<Int>, omitted: Int = 0, runs: [PlacedRun], isRightToLeft: Bool, trailingWhitespaceWidth: Double,
+         typesetter: Typesetter) {
         self.range = range
         caretEnd = range.upperBound - omitted
         self.runs = runs
         self.isRightToLeft = isRightToLeft
         self.trailingWhitespaceWidth = trailingWhitespaceWidth
-        self.characters = characters
-        self.units = units
+        self.typesetter = typesetter
         width = runs.reduce(0) { $0 + $1.run.width }
     }
 
@@ -67,7 +65,7 @@ public struct Line: Sendable {
     }
 
     /// A user-perceived character's place in the line.
-    private struct Cell {
+    fileprivate struct Cell: Sendable {
         var range: Range<Int>
         var left: Double
         var right: Double
@@ -83,9 +81,9 @@ public struct Line: Sendable {
     }
 
     /// The carets before each user-perceived character, and at the end.
-    public var carets: [Caret] {
-        if goesLeft { return caretsToTheLeft }
-        let cells = cells
+    public var carets: [Caret] { goesLeft ? caretsToTheLeft : carets(cells) }
+
+    private func carets(_ cells: [Cell]) -> [Caret] {
         // The line's own ends, as if text in its direction came after it.
         let left = isRightToLeft ? -trailingWhitespaceWidth : 0
         let end = isRightToLeft ? left : left + width - kerningAtEnd
@@ -131,29 +129,57 @@ public struct Line: Sendable {
     ///
     /// QUIRK: It is at the line's start for text with no more of the line's glyphs from there on, such as the rest of what an ellipsis at the end
     /// stands for, or an accent at the end. Observed on macOS 27.0.1 in 435 lines that were cut; `AttributedTextTests` pins it.
-    public func caret(at index: Int) -> Caret {
-        let carets = carets, index = min(index, caretEnd)
+    public func caret(at index: Int) -> Caret { caret(at: index, places) }
+
+    /// Where a line's characters and carets are, which takes work to find.
+    struct Places: Sendable {
+        fileprivate let goesLeft: Bool
+        fileprivate let cells: [Cell]
+        fileprivate let carets: [Caret]
+        /// Whether carets are in the order of their indexes, as they are but where runs overlap in the text.
+        fileprivate let isInOrder: Bool
+        /// Where the glyphs' part of the text ends, and the left end of all characters; `nil` without any.
+        fileprivate let glyphsEnd: Int?, left: Double?
+    }
+
+    /// The places, for asking of more than one.
+    var places: Places {
+        let goesLeft = goesLeft, cells = cells, carets = goesLeft ? caretsToTheLeft : carets(cells)
+        return Places(goesLeft: goesLeft, cells: cells, carets: carets, isInOrder: zip(carets, carets.dropFirst()).allSatisfy { $0.index <= $1.index },
+                      glyphsEnd: runs.map(\.run.range.upperBound).max(), left: cells.map(\.left).min())
+    }
+
+    func caret(at index: Int, _ places: Places) -> Caret {
+        let carets = places.carets, index = min(index, caretEnd)
         // Nor has a line whose last spaces were left out one after them.
-        let isPastGlyphs = index > (runs.map(\.run.range.upperBound).max() ?? index)
-        if isPastGlyphs || index >= range.lowerBound && index < caretEnd && !carets.dropLast().contains(where: { index ..< caretEnd ~= $0.index }) {
+        let isPastGlyphs = index > (places.glyphsEnd ?? index)
+        let next = places.isInOrder ? carets.partitioningIndex { $0.index >= index } : carets.firstIndex { $0.index >= index } ?? carets.count
+        /// Whether a glyph's caret is at the index or after it.
+        func hasGlyph() -> Bool {
+            if places.isInOrder { return next < carets.count - 1 && carets[next].index < caretEnd }
+            return carets.dropLast().contains { index ..< caretEnd ~= $0.index }
+        }
+        if isPastGlyphs || index >= range.lowerBound && index < caretEnd && !hasGlyph() {
             return Caret(index: index, primary: 0, secondary: 0)
         }
         // As at the end of any line, the last one is as far from its letter as without kerning.
-        if index == caretEnd, index < range.upperBound, let end = cells.last(where: { $0.range.upperBound == index })?.unkernedRight {
+        if index == caretEnd, index < range.upperBound, let end = places.cells.last(where: { $0.range.upperBound == index })?.unkernedRight {
             return Caret(index: index, primary: end, secondary: end)
         }
-        return carets.first { $0.index >= index } ?? carets[carets.count - 1]
+        return carets[min(next, carets.count - 1)]
     }
 
     /// The index in the text of the caret closest to a place in the line, as for a click there.
-    public func index(at x: Double) -> Int { min(place(at: x), caretEnd) }
+    public func index(at x: Double) -> Int { index(at: x, places) }
 
-    private func place(at x: Double) -> Int {
+    func index(at x: Double, _ places: Places) -> Int { min(place(at: x, places), caretEnd) }
+
+    private func place(at x: Double, _ places: Places) -> Int {
         // Such a line has no room for a place to be in: it is before all of it or after.
-        if goesLeft { return (x <= 0) == isRightToLeft ? range.upperBound : range.lowerBound }
-        let cells = cells
+        if places.goesLeft { return (x <= 0) == isRightToLeft ? range.upperBound : range.lowerBound }
+        let cells = places.cells
         // Past either end of the line, the text's own end there.
-        guard let left = cells.map(\.left).min(), x >= left else { return isRightToLeft ? range.upperBound : range.lowerBound }
+        guard let left = places.left, x >= left else { return isRightToLeft ? range.upperBound : range.lowerBound }
         guard let position = cells.indices.first(where: { cells[$0].left <= x && x < cells[$0].right }) else {
             return isRightToLeft ? range.lowerBound : range.upperBound
         }
@@ -269,7 +295,8 @@ public struct Line: Sendable {
             for position in cells.indices.dropLast() { cells[position].range = cells[position].range.lowerBound ..< cells[position + 1].range.lowerBound }
             return cells
         }
-        var starts = characters.filter { run.range.contains($0) }
+        let startsCharacter = typesetter.startsCharacter
+        var starts = run.range.clamped(to: self.range).filter { startsCharacter[$0] }
         if starts.first != run.range.lowerBound { starts.insert(run.range.lowerBound, at: 0) }
 
         /// The place in `starts` of the character a unit is part of.
@@ -376,20 +403,19 @@ public struct Line: Sendable {
         if run.glyphs.count > 1 {
             let other = run.glyphs[run.glyphs.count - 2].stringIndex
             let first = min(glyph.stringIndex, other), last = max(glyph.stringIndex, other)
-            let next = characters.partitioningIndex { $0 > first }
-            if next == characters.count || characters[next] > last { return 0 }
+            let startsCharacter = typesetter.startsCharacter
+            if !(first + 1 ..< last + 1).clamped(to: range).contains(where: { startsCharacter[$0] }) { return 0 }
         }
         // Some of it may only take back what the shaper added.
         return glyph.addedRoom + run.font.shapedTracking * run.font.scale
     }
 
     private func isControl(_ index: Int) -> Bool {
-        Unicode.Scalar(units[index - range.lowerBound])?.isControl ?? false
+        Unicode.Scalar(typesetter.text.units[index])?.isControl ?? false
     }
 
     private func isIgnorable(_ range: Range<Int>) -> Bool {
-        let units = units[range.lowerBound - self.range.lowerBound ..< range.upperBound - self.range.lowerBound]
-        return String(decoding: units, as: UTF16.self).unicodeScalars.allSatisfy(\.properties.isDefaultIgnorableCodePoint)
+        String(decoding: typesetter.text.units[range], as: UTF16.self).unicodeScalars.allSatisfy(\.properties.isDefaultIgnorableCodePoint)
     }
 }
 

@@ -70,6 +70,12 @@ public struct Glyph: Hashable, Sendable {
 
     /// How much of its advance is its style's kerning.
     var addedRoom = 0.0
+
+    /// Whether it only fills room after a letter that is joined to the one before it.
+    var isFiller = false
+
+    /// How much further it goes down than its height, in vertical text.
+    var down = 0.0
 }
 
 /// Turns text into glyphs.
@@ -116,25 +122,13 @@ public final class TextShaper: Sendable {
         var items: [Item] = []
         let scripts = ScriptItemizer.runs(in: text.units)
         var number = 0
-        // Where characters of one scalar went that a font lacks, as most text has few of them many times. It is kept
-        // while the font and the language stay.
-        var own: FontFace?, language: String?, others: [Unicode.Scalar: FontFace] = [:]
+        var finder = FaceFinder(self)
         for run in text.runs {
             // Characters are found within a style, so one whose parts differ in style is split.
             var index = run.range.lowerBound
             // The item being put together; its face is nil before the first.
             var start = index, face: FontFace?, script = ScriptItemizer.common, level: UInt8 = 0
-            if run.style.font.face != own || run.style.language != language {
-                (own, language, others) = (run.style.font.face, run.style.language, [:])
-            }
-            func find(_ scalar: Unicode.Scalar?, _ character: () -> Character) -> FontFace {
-                guard let scalar else { return self.face(for: character(), in: run.style) }
-                if !scalar.needsGlyph || run.style.font.face.glyph(for: scalar) != nil { return run.style.font.face }
-                if let known = others[scalar] { return known }
-                let found = self.face(for: character(), in: run.style)
-                others[scalar] = found
-                return found
-            }
+            finder.start(run.style)
             func finish() {
                 guard let face else { return }
                 items.append(Item(range: start ..< index, style: run.style, face: face, script: script, level: level))
@@ -142,7 +136,7 @@ public final class TextShaper: Sendable {
             forEachCharacter(in: text.units, run.range) { range, scalar, character in
                 while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
                 let nextScript = number < scripts.count ? scripts[number].script : ScriptItemizer.common
-                let nextFace = find(scalar, character)
+                let nextFace = finder.face(for: scalar, character) ?? run.style.font.face
                 let nextLevel = directions.levels[index]
                 if nextFace != face || nextScript != script || nextLevel != level {
                     finish()
@@ -157,7 +151,7 @@ public final class TextShaper: Sendable {
 
     /// The face a character is drawn in: the style's if it has it, else a fallback. If no font has
     /// all of it, as with a rare mark, the one that has its first scalar.
-    private func face(for character: Character, in style: TextStyle) -> FontFace {
+    func face(for character: Character, in style: TextStyle) -> FontFace {
         let own = style.font.face
         if own.covers(character) { return own }
         if let face = fallback.face(for: character, insteadOf: own, language: style.language) { return face }
@@ -167,7 +161,7 @@ public final class TextShaper: Sendable {
     }
 
     /// The font of a face that text in a font is drawn in.
-    private func font(_ face: FontFace, for font: Font) -> Font {
+    func font(_ face: FontFace, for font: Font) -> Font {
         if face == font.face { return font }
         let other = Font(face: face, size: font.size, matrix: font.matrix)
         if let known = adjusted.withLock({ $0[other] }) { return known }
@@ -196,10 +190,13 @@ public final class TextShaper: Sendable {
     /// - Parameters:
     ///   - joins: Whether letters at the item's ends join those beside it in the text.
     ///   - bounds: Where the text is that they may join, if not all of it.
-    func shape(_ item: Item, of text: StyledText, joins: Bool = true, within bounds: Range<Int>? = nil) -> GlyphRun {
+    ///   - kerns: Whether to add its style's kerning.
+    func shape(_ item: Item, of text: StyledText, joins: Bool = true, within bounds: Range<Int>? = nil, kerns: Bool = true) -> GlyphRun {
         if let box = item.style.box { return boxes(item, box, of: text) }
         let context = joins ? context(of: item.range, in: text, within: bounds) : item.range
-        return shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)
+        var runs = [shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)]
+        if kerns { Self.kern(&runs, of: text) }
+        return runs[0]
     }
 
     /// An item's text and a little on each side.
@@ -231,7 +228,7 @@ public final class TextShaper: Sendable {
         return shaped
     }
 
-    /// An item drawn by glyphs whose clusters are indexes of a context.
+    /// An item drawn by glyphs whose clusters are indexes of a context, without its style's kerning.
     func shape(_ item: Item, of text: StyledText, as shaped: ShapedItem, in context: Range<Int>) -> GlyphRun {
         let font = font(item.face, for: item.style.font)
         let scale = font.scale, slant = font.kerningSlant
@@ -246,23 +243,19 @@ public final class TextShaper: Sendable {
                 if glyph.yOffset == 0 { x += Double(glyph.xOffset) * slant }
             }
             return Glyph(id: glyph.glyph, stringIndex: context.lowerBound + glyph.cluster, advance: advance,
-                         offset: Point(x: x, y: Double(glyph.yOffset) * scale), isUnsafeToBreak: glyph.isUnsafeToBreak)
+                         offset: Point(x: x, y: Double(glyph.yOffset) * scale), isUnsafeToBreak: glyph.isUnsafeToBreak, down: Double(glyph.down) * scale)
         }
-        if let kerning = item.style.kerning, kerning != 0 {
-            Self.add(kerning, to: &glyphs, of: text.units, in: item.range, stopsAtZero: item.style.stopsAtZero)
-        }
+        // QUIRK: The text's last accent is in its width, where any other reaches over what follows. Observed on macOS 27.0.1 in the advances and
+        // widths of lines; `AccentTests` pins it.
+        if shaped.overhang > 0, item.range.upperBound == text.units.count, let last = glyphs.indices.last { glyphs[last].advance += Double(shaped.overhang) * scale }
         return GlyphRun(range: item.range, style: item.style, font: font, script: item.script, level: item.level, glyphs: glyphs)
     }
 
     /// Adds room at the right of each user-perceived character, but for tabs, which go to their stops.
     ///
     /// - Parameter stopsAtZero: Whether none takes less than no room then.
-    private static func add(_ kerning: Double, to glyphs: inout [Glyph], of units: [UInt16], in range: Range<Int>, stopsAtZero: Bool) {
-        // The number of the character each unit is in.
-        var characters: [Int] = []
-        for (number, character) in String(decoding: units[range], as: UTF16.self).enumerated() {
-            characters.append(contentsOf: repeatElement(number, count: character.utf16.count))
-        }
+    static func add(_ kerning: Double, to glyphs: inout [Glyph], of units: [UInt16], in range: Range<Int>, stopsAtZero: Bool) {
+        let characters = characterNumbers(of: units, in: range)
         func character(_ position: Int) -> Int { characters[glyphs[position].stringIndex - range.lowerBound] }
         for position in glyphs.indices where units[glyphs[position].stringIndex] != 0x09 {
             guard position + 1 == glyphs.count || character(position) != character(position + 1) else { continue }
@@ -270,6 +263,16 @@ public final class TextShaper: Sendable {
             glyphs[position].advance = advance
             glyphs[position].addedRoom = advance - natural
         }
+    }
+
+    /// The number of the user-perceived character that each unit of a part of a text is in.
+    static func characterNumbers(of units: [UInt16], in range: Range<Int>) -> [Int] {
+        var characters: [Int] = []
+        characters.reserveCapacity(range.count)
+        for (number, character) in String(decoding: units[range], as: UTF16.self).enumerated() {
+            characters.append(contentsOf: repeatElement(number, count: character.utf16.count))
+        }
+        return characters
     }
 
     /// A box for each character. Its glyph is the font's, for callers that want one.
@@ -305,29 +308,70 @@ public final class TextShaper: Sendable {
             // A morx table's ligatures are of letters as they are drawn, where few are beside each other that have one.
             if key.face.tables.table("morx") != nil { features.append(FontFeature("liga", 0)) }
         }
-        let shaped = key.face.shaping.shape(
-            utf16: units,
-            range: key.range,
+        let isVertical = VerticalText.isSet(by: key.features)
+        var accents = AccentPlaces(key.face, script: key.script, units: key.units, range: key.range)
+        let order = accents == nil ? nil : AccentOrder(units, range: key.range, face: key.face)
+        if isVertical { accents = nil }
+        let place = { (range: Range<Int>) in order?.range(range) ?? range }
+        let shape = { (extra: [Feature], direction: Direction) -> [(cluster: Int, glyph: ShapedGlyph)] in key.face.shaping.shape(
+            utf16: order?.units ?? units,
+            range: place(key.range),
             features: features.compactMap { try? Feature(tag: $0.tag, value: UInt32(clamping: $0.value)) }
-                + key.ranged.compactMap { try? Feature(tag: $0.feature.tag, value: UInt32(clamping: $0.feature.value), range: $0.range) },
-            direction: key.isRightToLeft && !isTurned ? .rightToLeft : .leftToRight,
+                + key.ranged.compactMap { try? Feature(tag: $0.feature.tag, value: UInt32(clamping: $0.feature.value), range: place($0.range)) }
+                + VerticalText.omitted(from: features, isVertical: isVertical, isDown: direction == .topToBottom) + extra,
+            direction: direction,
             script: script,
             // Without a language HarfBuzz would take the process's, and shape differently by locale.
             language: Language(key.language ?? "und"),
             clusters: .characters
-        )
-        var glyphs = shaped.glyphs.compactMap { glyph -> ShapedItem.Glyph? in
+        ).glyphs.compactMap { glyph in
+            guard let order else { return (glyph.cluster, glyph) }
+            return order.original(glyph.cluster).map { ($0, glyph) }
+        } }
+        let direction: Direction = key.isRightToLeft && !isTurned ? .rightToLeft : .leftToRight, shaped = shape([], direction)
+        // A morx table's forms for text that goes down aren't used in text across.
+        let forms = isVertical && direction == .leftToRight && key.face.tables.table("morx") != nil ? shape([], .topToBottom).map(\.glyph.glyph) : []
+        var glyphs = zip(shaped, forms.count == shaped.count ? forms : shaped.map(\.glyph.glyph)).compactMap { shaped, form -> ShapedItem.Glyph? in
+            let (cluster, glyph) = shaped
             // A character that shows nothing, such as a joiner, comes back as a space with no advance.
             // It is left out, as Core Text leaves it out, unless the font has a glyph for it.
-            if glyph.xAdvance == 0, let scalar = scalar(at: glyph.cluster, in: key.units),
+            if glyph.xAdvance == 0, let scalar = scalar(at: cluster, in: key.units),
                scalar.isIgnorable, key.face.glyph(for: scalar) == nil {
                 return nil
             }
-            return ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster,
+            let advance = form == glyph.glyph ? glyph.xAdvance + Float(key.face.advanceRemainder(of: form)) : Float(key.face.horizontalAdvance(of: form))
+            return ShapedItem.Glyph(glyph: form, cluster: cluster,
                              // A mark that takes no room still takes none.
-                             xAdvance: glyph.xAdvance == 0 ? 0 : glyph.xAdvance + Float(key.face.advanceRemainder(of: glyph.glyph)),
+                             xAdvance: glyph.xAdvance == 0 ? 0 : advance,
                              xOffset: glyph.xOffset, yOffset: glyph.yOffset, isUnsafeToBreak: glyph.isUnsafeToBreak)
         }
+        order?.number(&glyphs)
+        accents?.leaveOthers(&glyphs)
+        if !key.isRightToLeft {
+            if let letters = accents?.lettersAfterAccents(in: glyphs), !letters.isEmpty {
+                // What is before the accent keeps its kerning with the letter before it, but has none with the one after.
+                let others = Dictionary(shape(letters.compactMap { try? Feature(tag: "kern", value: 0, range: place($0)) }, direction).map { ($0.cluster, $0.glyph) }) { first, _ in first }
+                let after = Set(letters.map(\.lowerBound))
+                var letter: Int?
+                for index in glyphs.indices {
+                    if after.contains(glyphs[index].cluster), let letter, let other = others[glyphs[letter].cluster], let own = others[glyphs[index].cluster] {
+                        let advance = other.xAdvance + Float(key.face.advanceRemainder(of: glyphs[letter].glyph))
+                        // An accent that the font places stays where it is.
+                        for accent in letter + 1 ..< index where glyphs[accent].xOffset != 0 { glyphs[accent].xOffset += glyphs[letter].xAdvance - advance }
+                        glyphs[letter].xAdvance = advance
+                        // Half of a pair's kerning is in the second one's place and advance.
+                        let half = glyphs[index].xOffset - own.xOffset
+                        glyphs[index].xOffset -= half
+                        glyphs[index].xAdvance -= half
+                    }
+                    if accents?.isAccent(glyphs[index]) == false { letter = index }
+                }
+            }
+            let start = key.range.lowerBound
+            accents?.place(&glyphs, startsText: start == 0 || scalar(at: start - 1, in: key.units)?.isControl == true)
+        }
+        if isVertical, direction == .leftToRight, key.face.tables.placesDownwards { VerticalText.setPlaces(&glyphs) { shape($0, .topToBottom) } }
+        if isVertical { VerticalText.setMarks(&glyphs, of: key.units, key.face) }
         if isTurned { glyphs = turned(glyphs, of: key.units) }
         if !controls.isEmpty {
             for index in glyphs.indices where controls.contains(glyphs[index].cluster) {
@@ -341,7 +385,36 @@ public final class TextShaper: Sendable {
                 glyphs[index].cluster = min(glyphs[index].cluster, glyphs[index + 1].cluster)
             }
         }
-        return ShapedItem(glyphs: glyphs)
+        if key.script == "Arab" || key.script == "Syrc" { separateLamAlef(&glyphs, of: key.units) }
+        if !key.face.tables.kernsByPlaces { joinKerning(&glyphs) }
+        return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
+    }
+
+    /// Has the first letter of each pair take all of its kerning, which HarfBuzz shares between the two for a `kern` table.
+    ///
+    /// QUIRK: A line cut between them keeps all of it at its end, and has none at the start of the next. Observed on macOS 27.0.1 in the widths and
+    /// advances of lines of five letters in three fonts; `AttributedTextTests` pins it.
+    private static func joinKerning(_ glyphs: inout [ShapedItem.Glyph]) {
+        for index in glyphs.indices.dropFirst() where glyphs[index].xOffset != 0 {
+            guard glyphs[index].yOffset == 0, glyphs[index].xAdvance != 0, glyphs[index - 1].xAdvance != 0, glyphs[index - 1].yOffset == 0 else { continue }
+            glyphs[index - 1].xAdvance += glyphs[index].xOffset
+            glyphs[index].xAdvance -= glyphs[index].xOffset
+            glyphs[index].xOffset = 0
+        }
+    }
+
+    /// Has the letter after a lam and an alef that are one glyph start at itself.
+    ///
+    /// A `morx` table deletes the alef's glyph, whose place in the text HarfBuzz then gives to the next letter's. Core Text gives that its own.
+    private static func separateLamAlef(_ glyphs: inout [ShapedItem.Glyph], of units: [UInt16]) {
+        let clusters = Set(glyphs.map(\.cluster))
+        for index in glyphs.indices {
+            let cluster = glyphs[index].cluster
+            guard cluster + 1 < units.count, [0x622, 0x623, 0x625, 0x627].contains(units[cluster]), !clusters.contains(cluster + 1),
+                  base(before: cluster, in: units) == "\u{644}", let next = Unicode.Scalar(units[cluster + 1]),
+                  ArabicJoining(next) != .none, next != "\u{200D}" else { continue }
+            glyphs[index].cluster = cluster + 1
+        }
     }
 
     /// Whether a script's letters run from right to left on their own.
@@ -405,11 +478,15 @@ struct ShapedItem: Sendable {
         var cluster: Int
         var xAdvance: Float
         var xOffset: Float
-        let yOffset: Float
+        var yOffset: Float
         let isUnsafeToBreak: Bool
+        /// How much further it goes down than its height, in vertical text.
+        var down: Float = 0
     }
 
     let glyphs: [Glyph]
+    /// How far the last accent reaches past the end, in a font that doesn't say where they go.
+    var overhang: Float = 0
 }
 
 /// The items shaped lately. It holds two generations: when the new one is half the limit the old one

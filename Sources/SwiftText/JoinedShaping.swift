@@ -21,6 +21,7 @@ extension TextShaper {
             }
             start = end
         }
+        Self.kern(&runs, of: text)
         return (kept, runs)
     }
 
@@ -29,7 +30,7 @@ extension TextShaper {
     /// - Parameter bounds: Where the text is that their letters may join, if not all of it.
     private func shapeGroup(_ items: ArraySlice<Item>, of text: StyledText, within bounds: Range<Int>? = nil) -> [(Item, GlyphRun)] {
         guard let first = items.first, let last = items.last else { return [] }
-        if items.count == 1 { return [(first, shape(first, of: text, within: bounds))] }
+        if items.count == 1 { return [(first, shape(first, of: text, within: bounds, kerns: false))] }
         let range = first.range.lowerBound ..< last.range.upperBound, context = context(of: range, in: text, within: bounds), language = first.style.language
         var parts = shapeAsOne(items, range, context, of: text, language: language)
         // A part in another language has the glyphs that all of them would have in it.

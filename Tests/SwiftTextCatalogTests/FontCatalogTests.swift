@@ -120,6 +120,26 @@ private func path(_ name: String) -> String {
         #expect(FontCatalog.best([], like: FontTraits()) == nil)
     }
 
+    /// As Core Text finds Avenir's and Helvetica Neue's.
+    @Test func facesWithChangedTraits() {
+        func entry(_ name: String, _ weight: Double, _ kinds: FontTraits.Kinds = []) -> FontCatalog.Entry {
+            let slant = kinds.contains(.italic) ? FontTraits.italicSlant : 0, width = kinds.contains(.condensed) ? -0.2 : 0
+            return .init(name: name, family: "F", style: name, fullName: name, traits: FontTraits(kinds: kinds, weight: weight, width: width, slant: slant), location: FontLocation(.data(0)))
+        }
+        let entries = [entry("Black", 0.62, .bold), entry("BlackItalic", 0.62, [.bold, .italic]), entry("Bold", 0.4, .bold), entry("BoldItalic", 0.4, [.bold, .italic]),
+                       entry("Light", -0.4), entry("Regular", 0), entry("CondensedBold", 0.4, [.bold, .condensed])]
+        func changed(_ index: Int, _ kinds: FontTraits.Kinds, _ mask: FontTraits.Kinds) -> String? {
+            FontCatalog.face(among: entries, like: entries[index].traits, setting: kinds, in: mask)?.name
+        }
+        // The weight stays, unless how bold it is was asked for.
+        #expect(changed(0, .italic, .italic) == "BlackItalic")
+        #expect(changed(0, [.bold, .italic], [.bold, .italic]) == "BoldItalic")
+        #expect(changed(1, [], [.bold, .italic]) == "Regular")
+        // None is condensed and not bold, or condensed and slanted.
+        #expect(changed(5, .condensed, .condensed) == nil && changed(2, .condensed, .condensed) == "CondensedBold")
+        #expect(changed(6, [], .bold) == nil && changed(6, .italic, .italic) == nil)
+    }
+
     @Test func rulesChangeTraits() throws {
         struct Heavy: FontCatalogRules {
             func traits(_ traits: FontTraits, weightClass: Double?, name: String, family: String, path: String?) -> FontTraits {

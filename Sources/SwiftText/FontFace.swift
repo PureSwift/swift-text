@@ -22,6 +22,21 @@ public final class FontFace: Sendable {
     /// What the font's file says beside its glyphs: its names, axes and heights, for where this is on the axes.
     public let tables: FontTables
 
+    /// How the font says its glyphs make a line wider, if it does.
+    let justification: JustificationTable?
+
+    /// Whether it joins letters at places that go up and down.
+    let joinsAtHeights: Bool
+
+    /// Whether it has places for accents, on some letters at least.
+    let placesMarks: Bool
+
+    /// Whether it kerns with GPOS.
+    let kernsByPlaces: Bool
+
+    /// Whether its glyphs are pictures or in colors, as those of emoji are.
+    let hasPictures: Bool
+
     /// What takes work to find out about the glyphs.
     let known = Locked(KnownGlyphs())
 
@@ -96,6 +111,11 @@ public final class FontFace: Sendable {
             } ?? 0
         }) else { throw SfntError.missingTable }
         self.tables = tables
+        justification = tables.table("just").flatMap(JustificationTable.init)
+        joinsAtHeights = tables.joinsAtHeights
+        placesMarks = tables.placesMarks
+        kernsByPlaces = tables.kernsByPlaces
+        hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }
         self.harfBuzz = harfBuzz
         // Core Text keeps the parts of units that an HVAR table gives, and rounds the advances of variable fonts without one
         // (observed on macOS 27.0.1).
@@ -116,6 +136,9 @@ public final class FontFace: Sendable {
     public func glyph(for scalar: Unicode.Scalar) -> UInt32? {
         harfBuzz.glyph(for: scalar)
     }
+
+    /// Whether it has a glyph for what isn't even a character, as a font of last resort does.
+    var hasEveryCharacter: Bool { glyph(for: "\u{1FFFE}") != nil }
 
     /// Whether the font can draw a user-perceived character: it has a glyph for each scalar that
     /// shows, as they are written or in either of Unicode's normal forms, which shaping tries.

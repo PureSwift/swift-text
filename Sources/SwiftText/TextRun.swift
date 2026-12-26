@@ -83,8 +83,9 @@ public struct TextRun: Sendable {
         let font = isFallback ? run.font : attributes.font
         self.font = font
         isVertical = attributes.isVertical && !isBox
-        metrics = isBox ? attributes.metrics : isVertical ? font.verticalMetrics : font.metrics
-        addedAscent = isBox || isVertical ? 0 : font.addedAscent
+        let goesByHeight = attributes.goesByHeight && !isBox
+        metrics = isBox ? attributes.metrics : goesByHeight ? font.verticalMetrics : font.metrics
+        addedAscent = isBox || goesByHeight ? 0 : font.addedAscent
 
         let isToken = placed.isToken
         func unit(_ index: Int) -> UInt16 { units[index - (isToken ? run.range.lowerBound : 0)] }
@@ -95,7 +96,7 @@ public struct TextRun: Sendable {
                          stringIndex: glyph.stringIndex, advance: glyph.advance, offset: glyph.offset,
                          position: Point(x: x + glyph.offset.x, y: glyph.offset.y + attributes.baselineOffset))
         }
-        guard !isVertical else {
+        guard !goesByHeight else {
             setDownwards(from: placed.x, CharacterStarts(isToken ? units[...] : units[run.range]),
                          added: attributes.tracking ?? attributes.kerning ?? 0, kerning: run.style.kerning ?? 0)
             return

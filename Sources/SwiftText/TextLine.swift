@@ -43,9 +43,11 @@ public final class TextLine: Sendable {
     }
 
     private static func runs(of line: Line, _ text: AttributedText, token: AttributedText) -> [TextRun] {
-        var runs: [TextRun] = []
-        for placed in line.runs where !placed.run.glyphs.isEmpty {
-            let owner = placed.isToken ? token : text, piece = placed.run.style.tag, attributes = owner.pieces[piece].attributes
+        var runs: [TextRun] = [], reordered = ReorderedGlyphs(text)
+        let shown = line.runs.filter { !$0.run.glyphs.isEmpty }
+        let split = shown.enumerated().flatMap { reordered.split($1, next: $0 + 1 < shown.count ? shown[$0 + 1] : nil) }
+        for (placed, piece) in split {
+            let owner = placed.isToken ? token : text, attributes = owner.pieces[piece].attributes
             // What a glyph stands for after its first character is the same run.
             if attributes.glyph != nil, placed.run.style.box?.width == 0, let last = runs.last, last.piece == piece,
                last.range.upperBound == placed.run.range.lowerBound {
@@ -55,11 +57,12 @@ public final class TextLine: Sendable {
             let run = TextRun(placed, piece: piece, attributes: attributes, units: owner.typesetter.text.units)
             if runs.last == nil || !runs[runs.count - 1].append(run) { runs.append(run) }
         }
-        // Characters that the glyphs of the piece before draw are still of their own piece's run, if that has one.
+        // Characters that the glyphs of the piece before draw are still of their own piece's run, if that has one in the same font.
         for index in runs.indices where !runs[index].isToken {
             let end = text.range(ofPiece: runs[index].piece).upperBound
             guard runs[index].range.upperBound > end,
                   let next = runs.firstIndex(where: { !$0.isToken && $0.range.lowerBound == runs[index].range.upperBound }),
+                  runs[index].isRightToLeft || next > index, runs[next].font == runs[index].font,
                   text.range(ofPiece: runs[next].piece).lowerBound == end else { continue }
             runs[index].range = runs[index].range.lowerBound ..< end
             runs[next].range = end ..< runs[next].range.upperBound

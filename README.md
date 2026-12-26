@@ -168,15 +168,16 @@ What a system says of its fonts that their files don't can be given as `FontCata
 
 1. Finds the direction of each paragraph and character, following [Annex 9](https://www.unicode.org/reports/tr9/) of Unicode, and splits the text where it changes.
 2. Splits it where the style or script changes, following [Annex 24](https://www.unicode.org/reports/tr24/): spaces, punctuation and marks go with the script around them.
-3. Finds a font for each character the style's font lacks, keeping marks with their bases.
+3. Finds a font for each character the style's font lacks, keeping marks with their bases. A font that was used just before is used again for all it has, so that Japanese text stays in one.
 4. Shapes each part with HarfBuzz, which sees the text around it, so that Arabic letters join across a change of style.
 5. Breaks lines where [Annex 14](https://www.unicode.org/reports/tr14/) allows, and puts each line's parts in order.
+6. Makes a justified line as wide as asked, at its spaces first and then between letters. Arabic letters stay joined: tatweels fill the room between them, or what the font's `just` table says.
 
 Line ends take a place in the text but no width. A tab has its width only in a line, where it goes to the next tab stop.
 
 ### Not yet
 
-- Justifying a line narrower than it is, or so wide that its spaces grow by more than half the font's size, doesn't share the difference between spaces and letters just as Core Text does.
+- Core Text gives each script a run of its own in a few fonts, such as Tahoma and STIX Two Text. Here, those of one font are always one run.
 - In a shape, where text of several sizes or with tabs is beside a hole, or a gap is narrower than a character, some lines break at other places than Core Text's.
 - A `Typesetter` sets vertical text turned on its side; only an `AttributedText` has upright characters.
 - Where letters are made to run the other way, as with `Direction(isRightToLeft: true, isOverride: true)`, accents that a font has no whole letters for can be in another place than Core Text's, and so can ligatures of fonts that have both a `GSUB` and a `kern` table.

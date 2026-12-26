@@ -286,11 +286,12 @@ public final class FontCatalog: Sendable {
                      traits: traits(of: tables, path: location.path), location: location)
     }
 
-    /// The font most like some traits: first as wide, then as slanted, then as heavy.
+    /// The font most like some traits: first as wide, then as slanted, then as heavy, and then of a design like theirs.
     public static func best(_ entries: [Entry], like traits: FontTraits) -> Entry? {
         func distance(_ entry: Entry) -> Double {
             abs(entry.traits.width - traits.width) * 40 + ((entry.traits.slant > 0) != (traits.slant > 0) ? 3 : 0) + abs(entry.traits.weight - traits.weight) * 2
                 + (entry.traits.kinds.contains(.monospaced) != traits.kinds.contains(.monospaced) ? 0.5 : 0) + (entry.location.variations.isEmpty ? 0 : 0.01)
+                + (entry.traits.designClass != traits.designClass ? 0.005 : 0)
         }
         return entries.enumerated().min { (distance($0.element), $0.offset) < (distance($1.element), $1.offset) }?.element
     }
@@ -307,17 +308,23 @@ public final class FontCatalog: Sendable {
     ///   - kinds: What it must be, of those in `changing`.
     ///   - changing: What isn't to be as in `traits`.
     public func face(ofFamily family: String, like traits: FontTraits, setting kinds: FontTraits.Kinds = [], in changing: FontTraits.Kinds = []) -> Entry? {
+        FontCatalog.face(among: matches(FontRequest(family: family)), like: traits, setting: kinds, in: changing)
+    }
+
+    /// The same among the fonts of a family. One must be as bold, slanted and wide as is wanted in all, not only in what is changed.
+    public static func face(among entries: [Entry], like traits: FontTraits, setting kinds: FontTraits.Kinds = [], in changing: FontTraits.Kinds = []) -> Entry? {
         let mask = changing.intersection(.ofFaces)
         let wanted = traits.kinds.subtracting(mask).union(kinds.intersection(mask)).intersection(.ofFaces)
-        let changed = traits.kinds.symmetricDifference(wanted).intersection(mask)
         var traits = traits
-        if changed.contains(.bold) { traits.weight = wanted.contains(.bold) ? 0.4 : 0 }
-        if changed.contains(.italic) { traits.slant = wanted.contains(.italic) ? FontTraits.italicSlant : 0 }
-        if !changed.isDisjoint(with: [.condensed, .expanded]) {
+        // What is asked for is looked for as it usually is, even where the other has it in its own way.
+        if mask.contains(.bold) { traits.weight = wanted.contains(.bold) ? 0.4 : 0 }
+        if mask.contains(.italic) { traits.slant = wanted.contains(.italic) ? FontTraits.italicSlant : 0 }
+        if !mask.isDisjoint(with: [.condensed, .expanded]) {
             traits.width = wanted.contains(.condensed) ? -FontTraits.expandedWidth : wanted.contains(.expanded) ? FontTraits.expandedWidth : 0
         }
         traits.kinds = wanted
-        let faces = matches(FontRequest(family: family)).filter { $0.traits.kinds.symmetricDifference(wanted).isDisjoint(with: changed) }
+        let told = mask.union([.bold, .italic, .condensed, .expanded])
+        let faces = entries.filter { mask.isEmpty || $0.traits.kinds.symmetricDifference(wanted).isDisjoint(with: told) }
         return FontCatalog.best(faces, like: traits)
     }
 

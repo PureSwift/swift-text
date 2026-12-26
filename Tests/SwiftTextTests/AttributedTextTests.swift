@@ -249,6 +249,28 @@ import CoreText
         }, "\(ours.glyphs)\n\(theirs.glyphs)")
         #expect(zip(ours.numbers, theirs.numbers).allSatisfy { abs($0 - $1) < 0.02 }, "\(ours.numbers)\n\(theirs.numbers)")
     }
+
+    /// Lines from every character, with ruby that is narrower or wider than its text, or as wide, and what can't start a line after it.
+    @Test(arguments: [("ab cd eh", "i"), ("abc", "wide ruby above"), ("ab cd eh", "ruby wider than it is")], [("", " gh ij"), ("x ", ", y")])
+    func rubyBreaksAsCoreText(_ ruby: (String, String), _ around: (String, String)) throws {
+        let font = CoreTextLine.font(Fixtures.inter, size: 20), native = NSMutableAttributedString()
+        for (part, text) in [(around.0, nil), (ruby.0, ruby.1), (around.1, nil)] as [(String, String?)] {
+            var attributes = [NSAttributedString.Key(kCTFontAttributeName as String): font as Any]
+            if let text { attributes[.init(kCTRubyAnnotationAttributeName as String)] = CTRubyAnnotationCreateWithAttributes(.center, .auto, .before, text as CFString, [:] as CFDictionary) }
+            native.append(NSAttributedString(string: part, attributes: attributes))
+        }
+        let theirs = CTTypesetterCreateWithAttributedString(native)
+        let above = Self.line(ruby.1) { $0.font.size = 10 }
+        let ours = Self.text((around.0, ruby.0, around.1)) { $0.ruby = Ruby(alignment: .center, texts: [.before: above]) }
+        // Not at the very width of a part, which rounding could put on either side.
+        for start in 0 ..< native.length {
+            for width in stride(from: 0.37, to: 260, by: 3) {
+                #expect(ours.lineBreak(from: start, width: width) - start == CTTypesetterSuggestLineBreak(theirs, start, width), "from \(start) at \(width)")
+                #expect(ours.lineBreak(from: start, width: width, anywhere: true) - start == CTTypesetterSuggestClusterBreak(theirs, start, width),
+                        "anywhere from \(start) at \(width)")
+            }
+        }
+    }
 #endif
 }
 #endif

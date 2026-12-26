@@ -5,9 +5,13 @@ import SwiftTextFont
 /// What was found out about a face's glyphs.
 struct KnownGlyphs: Sendable {
     var characters: [ClosedRange<UInt32>]?
+    /// Whether characters without a glyph of their own can be drawn another way.
+    var covered: [Unicode.Scalar: Bool] = [:]
     /// The first glyph of each name.
     var names: [String: UInt32]?
     var bounds: [UInt32: GlyphBounds?] = [:]
+    /// How far glyphs move the pen, in units: those of 256 glyphs together, once one of them was asked for.
+    var advances: [[Double]] = []
     /// The first character each glyph is for.
     var firstCharacters: [UInt32: UInt32]?
     /// How its glyphs are drawn in colors, if it was looked for.
@@ -125,12 +129,30 @@ extension FontFace {
         has(glyph) ? horizontalAdvance(of: glyph) : 0
     }
 
+    /// How far each of many glyphs moves the pen, in units, given to `body` with its place among them.
+    public func forEachAdvance(of glyphs: UnsafeBufferPointer<UInt16>, _ body: (Int, Double) -> Void) {
+        let count = tables.glyphCount
+        known.withLock { known in
+            if known.advances.isEmpty { known.advances = Array(repeating: [], count: count / 256 + 1) }
+            for index in glyphs.indices {
+                let glyph = Int(glyphs[index])
+                guard glyph < count else { body(index, 0); continue }
+                if known.advances[glyph >> 8].isEmpty {
+                    let first = glyph & ~255
+                    known.advances[glyph >> 8] = (first ..< min(first + 256, count)).map { horizontalAdvance(of: UInt32($0)) }
+                }
+                body(index, known.advances[glyph >> 8][glyph & 255])
+            }
+        }
+    }
+
     /// The box around what a glyph draws, in units from its origin; `nil` for one that draws nothing.
     ///
     /// A TrueType glyph's is the one its own data gives, as in Core Text, which may reach past the curves to
     /// their control points. That of a picture is as the font says.
     public func bounds(of glyph: UInt32) -> GlyphBounds? {
         guard has(glyph) else { return nil }
+        if let bounds = known.withLock({ $0.bounds[glyph] }) { return bounds }
         let isColored = colors != nil
         return known.withLock { known in
             if let bounds = known.bounds[glyph] { return bounds }

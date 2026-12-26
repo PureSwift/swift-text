@@ -103,6 +103,8 @@ import CoreText
         let places = [FontFile.tag("wght"): weight, FontFile.tag("wdth"): width]
         let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(start, [kCTFontVariationAttribute: places] as CFDictionary), 2048, nil)
         let own = Font(face: try FontFace(path: path, variations: ["wght": weight, "wdth": width]), size: 2048), shaper = TextShaper()
+        // Places are rounded another way before macOS 27, which moves halfway ones by a unit.
+        let allowed = ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 ? 1.01 : 0.01
         func kerning(_ pair: String, _ width: (String) -> Double) -> Double { width(pair) - pair.reduce(0) { $0 + width(String($1)) } }
         for pair in ["AV", "To", "Ty", "LT", "Wa", "P.", "Yo", "AT", "r.", "y,"] {
             let theirs = kerning(pair) { text in
@@ -110,7 +112,7 @@ import CoreText
                 return CTLineGetTypographicBounds(CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes)), nil, nil, nil)
             }
             let ours = kerning(pair) { Typesetter(StyledText($0, style: TextStyle(font: own)), shaper: shaper).line(0 ..< $0.utf16.count).width }
-            #expect(theirs != 0 && abs(ours - theirs) < 0.01, "\(pair) \(ours) \(theirs)")
+            #expect(theirs != 0 && abs(ours - theirs) < allowed, "\(pair) \(ours) \(theirs)")
         }
     }
 

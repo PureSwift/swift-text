@@ -1,5 +1,23 @@
 #if Shaping
 
+/// Goes through the scalars of a text, each with where it starts. A surrogate without its other half is U+FFFD, as in a string.
+@inline(__always)
+func forEachScalar(in units: [UInt16], _ body: (Int, Unicode.Scalar) -> Void) {
+    var index = 0
+    while index < units.count {
+        if let scalar = Unicode.Scalar(units[index]) {
+            body(index, scalar)
+            index += 1
+        } else if UTF16.isLeadSurrogate(units[index]), index + 1 < units.count, UTF16.isTrailSurrogate(units[index + 1]) {
+            body(index, UTF16.decode(UTF16.EncodedScalar([units[index], units[index + 1]])))
+            index += 2
+        } else {
+            body(index, "\u{FFFD}")
+            index += 1
+        }
+    }
+}
+
 /// Goes through the user-perceived characters of part of a text.
 ///
 /// Letters below U+0300 next to one another are each a character, but for a carriage return and line feed: nothing

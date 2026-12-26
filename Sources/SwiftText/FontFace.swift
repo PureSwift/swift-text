@@ -172,15 +172,13 @@ public final class FontFace: Sendable {
     /// Whether the font can draw a user-perceived character: it has a glyph for each scalar that
     /// shows, as they are written or in either of Unicode's normal forms, which shaping tries.
     public func covers(_ character: Character) -> Bool {
-        func covers(_ scalars: some Sequence<Unicode.Scalar>) -> Bool {
-            // A space does for one that lines don't break at.
-            scalars.allSatisfy { !$0.needsGlyph || glyph(for: $0) != nil || $0 == "\u{A0}" && glyph(for: " ") != nil }
-        }
+        // A space does for one that lines don't break at.
+        func covers(_ scalar: Unicode.Scalar) -> Bool { glyph(for: scalar) != nil || !scalar.needsGlyph || scalar == "\u{A0}" && glyph(for: " ") != nil }
         let scalars = character.unicodeScalars
-        if covers(scalars) { return true }
-        func coversOther() -> Bool { covers(Normalization.composed(scalars)) || covers(Normalization.decomposed(scalars)) }
+        func coversOther() -> Bool { Normalization.composed(scalars).allSatisfy(covers) || Normalization.decomposed(scalars).allSatisfy(covers) }
         // Most of those asked about again and again are one scalar.
-        guard let scalar = scalars.first, scalars.index(after: scalars.startIndex) == scalars.endIndex else { return coversOther() }
+        guard let scalar = scalars.first, scalars.index(after: scalars.startIndex) == scalars.endIndex else { return scalars.allSatisfy(covers) || coversOther() }
+        if covers(scalar) { return true }
         if let covers = known.withLock({ $0.covered[scalar] }) { return covers }
         let covers = coversOther()
         known.withLock { $0.covered[scalar] = covers }
@@ -234,7 +232,9 @@ extension Unicode.Scalar {
     /// Whether a font must have a glyph for it to show: not a control, nor a character such as a
     /// joiner or a variation selector that only affects its neighbors.
     var needsGlyph: Bool {
-        !isControl && !isIgnorable
+        // Kana and ideographs all do.
+        if value >= 0x3001, value < 0xFFFF, isAlone(UInt16(value)) { return true }
+        return !isControl && !isIgnorable
     }
 }
 #endif

@@ -129,6 +129,38 @@ extension FontFace {
         has(glyph) ? horizontalAdvance(of: glyph) : 0
     }
 
+    /// How far each of many glyphs moves the pen, in units, stored at its place among them.
+    ///
+    /// - Parameter advances: Room for as many as there are glyphs.
+    public func getAdvances(of glyphs: UnsafeBufferPointer<UInt16>, _ advances: UnsafeMutablePointer<Double>) {
+        let count = tables.glyphCount
+        known.withLock { known in
+            if known.advances.isEmpty { known.advances = Array(repeating: [], count: count / 256 + 1) }
+            var start = 0
+            while start < glyphs.count {
+                let page = Int(glyphs[start] >> 8)
+                guard page < known.advances.count else {
+                    advances[start] = 0
+                    start += 1
+                    continue
+                }
+                if known.advances[page].isEmpty, page * 256 < count {
+                    known.advances[page] = (page * 256 ..< min(page * 256 + 256, count)).map { horizontalAdvance(of: UInt32($0)) }
+                }
+                // Most that follow each other are of the same 256.
+                start = known.advances[page].withUnsafeBufferPointer { own in
+                    var index = start
+                    while index < glyphs.count, Int(glyphs[index] >> 8) == page {
+                        let place = Int(glyphs[index] & 255)
+                        advances[index] = place < own.count ? own[place] : 0
+                        index += 1
+                    }
+                    return index
+                }
+            }
+        }
+    }
+
     /// How far each of many glyphs moves the pen, in units, given to `body` with its place among them.
     public func forEachAdvance(of glyphs: UnsafeBufferPointer<UInt16>, _ body: (Int, Double) -> Void) {
         let count = tables.glyphCount

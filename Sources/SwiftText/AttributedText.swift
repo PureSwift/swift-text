@@ -235,12 +235,16 @@ public final class AttributedText: Sendable {
         if font.face.hasFirst(units[run.range]), units[run.range].allSatisfy({ 0x20 ..< 0x7F ~= $0 || $0 >= 0xA0 && $0 != 0xAD }) {
             return [StyleRun(range: run.range, style: adding(own, to: run.style))]
         }
+        var runs: [StyleRun] = []
+        var start = run.range.lowerBound, end = start, last = 0.0
         // The last face that wasn't the font's own, and its tracking.
         var other: (face: FontFace, tracking: Double)?
         finder.skipOwn()
         finder.start(run.style)
         /// - Parameter scalar: The only scalar of the character, if it has one.
         func tracking(_ scalar: Unicode.Scalar?, _ character: () -> Character) -> Double {
+            // What isn't there doesn't end a run.
+            if let scalar, scalar.isLeftOut(of: font.face) { return last }
             let face = finder.face(for: scalar, character) ?? font.face
             guard scalar.map(shows) ?? character().unicodeScalars.contains(where: shows) else { return 0 }
             if face == font.face { return font.face.covers(character()) ? own : 0 }
@@ -250,8 +254,6 @@ public final class AttributedText: Sendable {
             other = (face, added)
             return added
         }
-        var runs: [StyleRun] = []
-        var start = run.range.lowerBound, end = start, last = 0.0
         func add(_ length: Int, _ next: Double) {
             if next != last, end > start {
                 runs.append(StyleRun(range: start ..< end, style: adding(last, to: run.style)))

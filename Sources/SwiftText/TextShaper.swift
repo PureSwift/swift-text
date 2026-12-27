@@ -53,8 +53,11 @@ public struct GlyphRun: Hashable, Sendable {
 /// A glyph of a run, in points with y up.
 public struct Glyph: Hashable, Sendable {
 
-    /// The glyph's index in the font.
+    /// The glyph's index in the font, or ``none``.
     public let id: UInt32
+
+    /// What a line has in place of a glyph for a character that shows nothing, if it starts with one.
+    public static let none: UInt32 = 0xFFFF
 
     /// The UTF-16 index in the text of the first character it draws.
     public let stringIndex: Int
@@ -148,17 +151,32 @@ public final class TextShaper: Sendable {
                 guard let face else { return }
                 items.append(Item(range: start ..< index, style: run.style, face: face, script: script, level: level))
             }
-            forEachCharacter(in: text.units, run.range) { range, scalar, character in
+            func add(_ range: Range<Int>, _ scalar: Unicode.Scalar?, _ character: () -> Character) {
                 while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
-                let nextScript = number < scripts.count ? scripts[number].script : ScriptItemizer.common
-                let nextFace = finder.face(for: scalar, character) ?? run.style.font.face
-                let nextLevel = directions.levels[index]
+                var nextScript = number < scripts.count ? scripts[number].script : ScriptItemizer.common
+                let nextFace: FontFace, nextLevel = directions.levels[index]
+                if let scalar, let face, scalar.isLeftOut(of: run.style.font.face) {
+                    // What isn't there is of what is before it.
+                    (nextFace, nextScript) = (face, script)
+                } else {
+                    nextFace = finder.face(for: scalar, character) ?? run.style.font.face
+                    // Of a letter with marks that no font has all of, each is in a font that has it.
+                    if scalar == nil, nextFace.hasEveryCharacter {
+                        var start = range.lowerBound
+                        for scalar in character().unicodeScalars {
+                            add(start ..< start + UTF16.width(scalar), scalar) { Character(scalar) }
+                            start = index
+                        }
+                        return
+                    }
+                }
                 if nextFace != face || nextScript != script || nextLevel != level {
                     finish()
                     (start, face, script, level) = (index, nextFace, nextScript, nextLevel)
                 }
                 index = range.upperBound
             }
+            forEachCharacter(in: text.units, run.range, add)
             finish()
         }
         return items
@@ -167,10 +185,16 @@ public final class TextShaper: Sendable {
     /// The face a character is drawn in: the style's if it has it, else a fallback. If no font has
     /// all of it, as with a rare mark, the one that has its first scalar.
     func face(for character: Character, in style: TextStyle) -> FontFace {
-        let own = style.font.face
-        if own.covers(character) { return own }
+        let own = style.font.face, isCovered = own.covers(character)
+        guard let base = character.unicodeScalars.first, character.unicodeScalars.count > 1 else {
+            // QUIRK: A letter with a mark that is one character is drawn in a font that has it, rather than in two parts in its own. Observed on
+            // macOS 27.0.1 with each character in three fonts; `InvisibleTests` pins it.
+            guard let scalar = character.unicodeScalars.first, scalar.needsGlyph, scalar != "\u{A0}" || !isCovered, own.glyph(for: scalar) == nil,
+                  let face = fallback.face(for: character, insteadOf: own, language: style.language) else { return own }
+            return !isCovered || face.glyph(for: scalar) != nil && !face.hasEveryCharacter ? face : own
+        }
+        if isCovered { return own }
         if let face = fallback.face(for: character, insteadOf: own, language: style.language) { return face }
-        guard let base = character.unicodeScalars.first, character.unicodeScalars.count > 1 else { return own }
         if own.covers(Character(base)) { return own }
         return fallback.face(for: Character(base), insteadOf: own, language: style.language) ?? own
     }
@@ -308,13 +332,17 @@ public final class TextShaper: Sendable {
     }
 
     private static func shape(_ key: ShapingCache.Key) -> ShapedItem {
+        // Text of the first characters without controls has none of what the rest is about.
+        if !key.isRightToLeft, plainScripts.contains(key.script), isOfFirstLetters(key.units, key.range), !VerticalText.isSet(by: key.features) {
+            return plain(key, key.features, key.script == "Latn" ? latin : Script(key.script) ?? .common)
+        }
         // QUIRK: Tabs and line ends are drawn by the font's glyphs for them, or as spaces if it has none, and take no room but for kerning. Letters are
-        // shaped as if other controls weren't there. Observed on macOS 27.0.1 with each control between two letters in nine fonts; `ControlTests` pins it.
+        // shaped as if other controls, and others that show nothing, weren't there. Observed on macOS 27.0.1 with each control between two letters in
+        // nine fonts; `ControlTests` pins it.
         var units = key.units
         func isControl(_ index: Int) -> Bool { Unicode.Scalar(units[index])?.isControl ?? false }
         let controls = key.range.contains(where: isControl) ? Set(key.range.filter(isControl)) : []
-        let shown = controls.isEmpty ? [] : units.indices.filter { !controls.contains($0) || Unicode.Scalar(units[$0])?.properties.isWhitespace == true }
-        if !controls.isEmpty, shown.count < units.count {
+        if let shown = shown(in: units, key.face) {
             func place(_ index: Int) -> Int { shown.partitioningIndex { $0 >= index } }
             var rest = key
             rest.units = shown.map { units[$0] }
@@ -328,7 +356,9 @@ public final class TextShaper: Sendable {
         }
         for index in controls where Unicode.Scalar(units[index]).flatMap(key.face.glyph) == nil { units[index] = 0x20 }
 
-        let script = key.script == "Latn" ? latin : Script(key.script) ?? .common
+        // A font with a box for every character has none for what a mark is missing.
+        let hasNoMarks = !plainScripts.contains(key.script) && key.face.hasEveryCharacter
+        let script = key.script == "Latn" ? latin : hasNoMarks ? .common : Script(key.script) ?? .common
         // Letters made to run the other way are shaped as they are drawn, which is what HarfBuzz does, or as they are
         // written, and then turned around.
         let isTurned = key.isRightToLeft && !isRightToLeft(script: key.script) && key.face.tables.kernsAsWritten
@@ -373,6 +403,7 @@ public final class TextShaper: Sendable {
                scalar.isIgnorable, key.face.glyph(for: scalar) == nil {
                 return nil
             }
+            if hasNoMarks { return ShapedItem.Glyph(glyph: form, cluster: cluster, xAdvance: Float(key.face.horizontalAdvance(of: form)), xOffset: 0, yOffset: 0, isUnsafeToBreak: false) }
             let advance = form == glyph.glyph ? glyph.xAdvance + Float(key.face.advanceRemainder(of: form)) : Float(key.face.horizontalAdvance(of: form))
             return ShapedItem.Glyph(glyph: form, cluster: cluster,
                              // A mark that takes no room still takes none.
@@ -423,6 +454,33 @@ public final class TextShaper: Sendable {
             }
         }
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
+    }
+
+    /// Where the units of a text are that it is shaped with; `nil` if that is all of them.
+    private static func shown(in units: [UInt16], _ face: FontFace) -> [Int]? {
+        /// Whether a character at an index may be left out, by its first unit.
+        func mayBeLeftOut(_ unit: UInt16) -> Bool {
+            switch unit {
+            case 0x20 ..< 0x7F, 0xAE ..< 0x61C, 0x2070 ..< 0x3164, 0x3165 ..< 0xD82F: false
+            default: true
+            }
+        }
+        guard units.contains(where: mayBeLeftOut) else { return nil }
+        var shown: [Int] = [], index = 0
+        while index < units.count {
+            let scalar = mayBeLeftOut(units[index]) ? scalar(at: index, in: units) : nil, end = min(index + (scalar.map(UTF16.width) ?? 1), units.count)
+            if scalar?.isLeftOut(of: face) != true { shown += index ..< end }
+            index = end
+        }
+        return shown.count < units.count ? shown : nil
+    }
+
+    /// Whether part of a text has only characters below U+0300, none of them a control or a soft hyphen.
+    private static func isOfFirstLetters(_ units: [UInt16], _ range: Range<Int>) -> Bool {
+        units.withUnsafeBufferPointer { units in
+            for index in range where units[index] < 0x20 || units[index] >= 0x7F && units[index] < 0xA0 || units[index] == 0xAD || units[index] >= 0x300 { return false }
+            return true
+        }
     }
 
     /// The scripts whose letters are shaped with nothing of their own to do.

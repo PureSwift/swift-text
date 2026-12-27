@@ -244,7 +244,23 @@ extension Unicode.Scalar {
 
     /// Whether it shows nothing itself, as a joiner doesn't. The first such character is U+00AD.
     var isIgnorable: Bool {
-        value >= 0xAD && properties.isDefaultIgnorableCodePoint
+        value >= 0xAD && properties.isDefaultIgnorableCodePoint || 0xFFF9 ... 0xFFFB ~= value
+    }
+
+    /// Whether text is shaped as if it weren't there: letters on each side of it join, and are kerned.
+    ///
+    /// QUIRK: These are the controls that aren't spaces, a soft hyphen, a space of no width, and what sets directions, embeds notes or ends beams. Joiners
+    /// and variation selectors aren't, and the fillers of Hangul only are where the font hasn't them. Observed on macOS 27.0.1 with each character
+    /// between two letters in six fonts; `InvisibleTests` pins it.
+    func isLeftOut(of face: FontFace) -> Bool {
+        switch value {
+        case 0x20 ..< 0x7F: false
+        case ..<0x20, 0x7F ..< 0xA0: !properties.isWhitespace
+        case 0xAD, 0x61C, 0x17B4, 0x17B5, 0x200B, 0x200E, 0x200F, 0x202A ... 0x202E, 0x2060 ... 0x2064, 0x2066 ... 0x206F, 0xFEFF, 0xFFF9 ... 0xFFFB,
+             0x1BCA0 ... 0x1BCA3, 0x1D173 ... 0x1D17A: true
+        case 0x115F, 0x1160, 0x3164, 0xFFA0: face.glyph(for: self) == nil
+        default: false
+        }
     }
 
     /// Whether a font must have a glyph for it to show: not a control, nor a character such as a

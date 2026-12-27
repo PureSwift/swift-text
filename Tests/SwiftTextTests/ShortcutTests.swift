@@ -17,6 +17,10 @@ import Testing
             var advances = [Double](repeating: -1, count: glyphs.count)
             glyphs.withUnsafeBufferPointer { glyphs in face.forEachAdvance(of: glyphs) { advances[$0] = $1 } }
             #expect(advances == glyphs.map { face.advance(of: UInt32($0)) })
+            // In another order, in which each is of another part of them than the one before as often as can be.
+            let mixed = glyphs.indices.map { glyphs[$0 * 257 % glyphs.count] }
+            mixed.withUnsafeBufferPointer { mixed in advances.withUnsafeMutableBufferPointer { face.getAdvances(of: mixed, $0.baseAddress!) } }
+            #expect(advances == mixed.map { face.advance(of: UInt32($0)) })
         }
     }
 

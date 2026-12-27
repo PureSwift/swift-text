@@ -80,7 +80,15 @@ struct DirectionalText: Sendable {
             case .rightToLeft: 1
             } }
             paragraphs.append((levels.count, level))
-            let resolved = forced.map { [UInt8](repeating: $0, count: range.count) } ?? Self.levels(scalars, scalarClasses, range, baseLevel: level, embeddings, places)
+            // QUIRK: Where everything runs one way, what is embedded to run that way too is no deeper than the text around it. Observed on
+            // macOS 27.0.1 with 36 texts; `InvisibleTests` pins it.
+            let others: [BidiClass] = level == 0 ? [.R, .AL, .AN, .RLE, .RLO, .RLI] : [.L, .EN, .AN, .LRE, .LRO, .LRI, .FSI]
+            let isFlat = level < 2 && !embeddings.contains { $0.isRightToLeft != (level == 1) } && !scalarClasses[range].contains(where: others.contains)
+            var resolved = (forced ?? (isFlat ? level : nil)).map { [UInt8](repeating: $0, count: range.count) }
+                ?? Self.levels(scalars, scalarClasses, range, baseLevel: level, embeddings, places)
+            // What has no direction is of the text before it, or after it at a paragraph's start, as Core Text has it.
+            let first = range.first { scalarClasses[$0] != .BN } ?? start
+            for index in range where scalarClasses[index] == .BN { resolved[index - start] = resolved[(index < first ? first : max(index - 1, start)) - start] }
             for index in range {
                 for _ in 0 ..< UTF16.width(scalars[index]) {
                     classes.append(scalarClasses[index])

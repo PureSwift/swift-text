@@ -43,8 +43,7 @@ enum CoreTextLine {
             CTRunGetPositions(run, all, &positions)
             let runFont = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
             let name = CTFontCopyPostScriptName(runFont) as String
-            // Core Text marks the place of some characters that show nothing with a glyph of no font.
-            for index in 0 ..< count where ids[index] != 0xFFFF {
+            for index in 0 ..< count {
                 glyphs.append(PlacedGlyph(font: names[name] ?? name, id: UInt32(ids[index]), stringIndex: indices[index],
                                           x: positions[index].x, y: positions[index].y))
             }

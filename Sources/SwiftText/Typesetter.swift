@@ -157,7 +157,10 @@ public final class Typesetter: Sendable {
         let breaks = breaks, measures = measures
         var best: Int?
         for end in start + 1 ... text.units.count where breaks[end] != .prohibited && measures.startsCharacter[end] {
-            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset, measures) <= width + Self.slack else { break }
+            guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset, measures) <= width + Self.slack else {
+                best = spacesEnd(in: max(start + 1, contentEnd(of: start ..< (best ?? start))) ..< end, from: start, width: width, offset: offset, measures) ?? best
+                break
+            }
             best = end
             if breaks[end] == .mandatory { break }
         }
@@ -172,6 +175,21 @@ public final class Typesetter: Sendable {
         var end = clusterBreak(from: start, width: width, offset: offset)
         while end < text.units.count, breaks[end] != .mandatory, isSpace(end) { end += 1 }
         return end
+    }
+
+    /// Where a line ends whose first character that doesn't fit is a space in part of the text; `nil` if that is another character.
+    ///
+    /// QUIRK: Such a line ends after its spaces whatever follows them, such as a word joiner or a space of no width, before which none ends if the spaces fit.
+    /// Observed on macOS 27.0.1 with 972 texts at 52 widths, but for an accent or a joiner right after a space; `BreakTests` pins it.
+    private func spacesEnd(in part: Range<Int>, from start: Int, width: Double, offset: Double, _ measures: Measures) -> Int? {
+        for index in part where isSpace(index) {
+            guard self.width(of: start ..< index, offset: offset, measures) <= width + Self.slack else { return nil }
+            guard self.width(of: start ..< index + 1, offset: offset, measures) > width + Self.slack else { continue }
+            var end = index + 1
+            while end < text.units.count, breaks[end] != .mandatory, isSpace(end) || text.units[end] == 0xA0 { end += 1 }
+            return end
+        }
+        return nil
     }
 
     /// Where a line that starts at `start` ends to fit `width`, broken between any two characters, or at
@@ -300,7 +318,9 @@ public final class Typesetter: Sendable {
 
     /// Whether a unit is a space or line end, which may go past the end of a line.
     func isSpace(_ index: Int) -> Bool {
-        guard let scalar = Unicode.Scalar(text.units[index]), scalar.properties.isWhitespace else { return false }
+        let unit = text.units[index]
+        if unit < 0x80 { return unit == 0x20 || 0x09 ... 0x0D ~= unit }
+        guard let scalar = Unicode.Scalar(unit), scalar.properties.isWhitespace else { return false }
         // No-break spaces are part of the words beside them.
         return LineBreakProperty(scalar).lineBreakClass != .GL
     }
@@ -312,6 +332,19 @@ public final class Typesetter: Sendable {
         return end
     }
 
+    /// Where the spaces at a line's end start, with what shows nothing after or between them. Lines aren't broken by it.
+    private func trailingStart(of range: Range<Int>) -> Int {
+        var start = range.upperBound
+        while start > range.lowerBound {
+            if isSpace(start - 1) { start -= 1; continue }
+            // Most characters are below the first of these but for controls.
+            let unit = text.units[start - 1]
+            guard unit < 0x20 || unit >= 0x7F, let scalar = Unicode.Scalar(unit), scalar.isControl || scalar.isIgnorable, scalar.properties.generalCategory != .otherLetter else { break }
+            start -= 1
+        }
+        return start
+    }
+
     // MARK: Lines
 
     /// A line of part of the text, which is drawn as a line wherever it ends.
@@ -320,8 +353,8 @@ public final class Typesetter: Sendable {
     public func line(_ range: Range<Int>, offset: Double = 0) -> Line {
         precondition(range.lowerBound >= 0 && range.upperBound <= text.units.count, "The range is outside the text")
         // Text that is all one run, as most of one line is.
-        if runs.count == 1, range == text.units.indices, items[0].range == range, directions.isPlain, tabs.isEmpty {
-            let run = runs[0], content = contentEnd(of: range)
+        if runs.count == 1, range == text.units.indices, items[0].range == range, directions.isPlain, tabs.isEmpty, !startsLeftOut(range) {
+            let run = runs[0], content = trailingStart(of: range)
             var trailing = 0.0
             if content < range.upperBound { for glyph in run.glyphs where glyph.stringIndex >= content { trailing += glyph.advance } }
             return Line(range: range, omitted: 0, runs: [PlacedRun(run: run, x: 0, isToken: false)], isRightToLeft: false,
@@ -336,6 +369,14 @@ public final class Typesetter: Sendable {
         /// Whether it is of a token, for text that is left out.
         var isToken = false
         var tokenCarets = PlacedRun.TokenCarets.letters(isRightToLeft: false)
+    }
+
+    // QUIRK: A line that starts with a character that text is shaped without has no glyph in its place, which takes no room, so that a line of nothing
+    // else is as high as any. Observed on macOS 27.0.1 with 95 texts in five fonts; `InvisibleTests` pins it.
+    /// Whether a line starts with a character that text is shaped without.
+    private func startsLeftOut(_ range: Range<Int>) -> Bool {
+        guard !range.isEmpty, !(0x20 ..< 0x7F ~= text.units[range.lowerBound]), let scalar = TextShaper.scalar(at: range.lowerBound, in: text.units) else { return false }
+        return scalar.isLeftOut(of: items[items.partitioningIndex { $0.range.upperBound > range.lowerBound }].face)
     }
 
     /// The runs of a line, in the order of the text.
@@ -353,6 +394,10 @@ public final class Typesetter: Sendable {
                 parts.append(part(start ..< end, of: run, item, level: levels[start]))
                 start = end
             }
+        }
+        if startsLeftOut(range), parts[0].style.box == nil {
+            let glyph = Glyph(id: Glyph.none, stringIndex: range.lowerBound, advance: 0, offset: Point(x: 0, y: 0), isUnsafeToBreak: false)
+            parts[0].glyphs.insert(glyph, at: parts[0].isRightToLeft ? parts[0].glyphs.count : 0)
         }
         guard let tab = firstTab(in: range) else { return parts }
         // What is before the first may be wider than in the whole text, if the line starts in a ligature or at an accent.
@@ -373,8 +418,8 @@ public final class Typesetter: Sendable {
     /// - Parameter omitted: How many units before the line's end its last caret is.
     private func line(_ range: Range<Int>, of parts: [LinePart], omitted: Int = 0) -> Line {
         let baseLevel = directions.paragraphLevel(at: range.lowerBound)
-        let order = BidiAlgorithm.visualOrder(of: parts.map(\.run.level))
-        let content = contentEnd(of: range)
+        let order = parts.allSatisfy { $0.run.level == 0 } ? Array(parts.indices) : BidiAlgorithm.visualOrder(of: parts.map(\.run.level))
+        let content = trailingStart(of: range)
         var trailing = 0.0
         for part in parts where part.run.range.upperBound > content && !part.isToken {
             for glyph in part.run.glyphs where glyph.stringIndex >= content { trailing += glyph.advance }
@@ -447,8 +492,8 @@ public final class Typesetter: Sendable {
         let tokenEnd = truncation != .end && end == range.upperBound ? max(contentEnd(of: range), start + 1) : end
 
         let way = truncation == .middle ? token?.isRightToLeft == true : level % 2 == 1
-        let starts = (token?.runs ?? []).map(\.run.range.lowerBound).sorted()
-        let tokens = (token?.runs ?? []).map { placed in
+        let shown = token?.runs ?? [], starts = shown.count > 1 ? shown.map(\.run.range.lowerBound).sorted() : []
+        let tokens = shown.map { placed in
             let run = placed.run
             // Each run of it is for a part of what was left out, and the last for the rest.
             func place(_ index: Int) -> Int { max(left.lowerBound, min(left.lowerBound + index - (token?.range.lowerBound ?? 0), tokenEnd - 1)) }

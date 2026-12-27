@@ -288,11 +288,11 @@ public final class FontCatalog: Sendable {
         // and Gill Sans).
         var families: [String: Int] = [:]
         for entry in entries where families[entry.family] == nil { families[entry.family] = families.count }
-        func key(_ index: Int) -> (Int, Int, Double, Double, Int) {
-            let entry = entries[index], traits = entry.traits
+        let keys = entries.enumerated().map { index, entry in
+            let traits = entry.traits
             return (families[entry.family]!, traits.width != 0 ? 2 : traits.weight != 0 ? 1 : 0, traits.weight, abs(traits.slant), index)
         }
-        return entries.indices.sorted { key($0) < key($1) }.map { entries[$0] }
+        return keys.sorted { $0 < $1 }.map { entries[$0.4] }
     }
 
     /// A face, as the list would have it; `nil` if there is none there.

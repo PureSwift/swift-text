@@ -85,6 +85,9 @@ public final class FontCatalog: Sendable {
         var families: [String: [Int]] = [:]
         /// The numbers of the fonts that have a name as their own, their full one or their family's, by it in small letters.
         var named: [String: [Int]] = [:]
+        /// The fonts left out of the list for one of the same name, where a registered file has one of the two: by the name in
+        /// small letters.
+        var copies: [String: [Entry]] = [:]
         var changes = 0
     }
 
@@ -105,9 +108,19 @@ public final class FontCatalog: Sendable {
         // Both a file's whole variable font and its named places are listed; the tables say where those are.
         var entries: [Entry] = [], byName: [String: Int] = [:]
         let found = FontConfiguration.current.fonts(keys: keys).compactMap(entry) + rules.otherFiles.flatMap(entries(inFile:))
-        for entry in found.sorted(by: { $0.name < $1.name }) where byName[entry.name.lowercased()] == nil {
-            byName[entry.name.lowercased()] = entries.count
-            entries.append(entry)
+        var copies: [String: [Entry]] = [:]
+        func isRegistered(_ entry: Entry) -> Bool { entry.location.path.map(state.registered.contains) ?? false }
+        for entry in found.sorted(by: { $0.name < $1.name }) {
+            let name = entry.name.lowercased()
+            guard let first = byName[name] else {
+                byName[name] = entries.count
+                entries.append(entry)
+                continue
+            }
+            // A name is one font wherever a font is looked for by it. Only matching has the others.
+            if entry.location != entries[first].location, isRegistered(entry) || isRegistered(entries[first]), copies[name]?.contains(entry) != true {
+                copies[name, default: []].append(entry)
+            }
         }
         for entry in state.added where byName[entry.name.lowercased()] == nil {
             byName[entry.name.lowercased()] = entries.count
@@ -122,6 +135,7 @@ public final class FontCatalog: Sendable {
             for name in Set([entry.name, entry.fullName, entry.family].map({ $0.lowercased() })) { named[name, default: []].append(index) }
         }
         (state.listed, state.byName, state.families, state.named) = (entries, byName, Dictionary(grouping: entries.indices) { entries[$0].family }, named)
+        state.copies = copies
         return entries
     }
 
@@ -267,18 +281,31 @@ public final class FontCatalog: Sendable {
         if let name = request.name, name.contains("_"), state.withLock({ _ = list(&$0); return $0.byName[name.lowercased()] }) == nil, let location = location(named: name), let entry = entry(at: location) {
             return [entry]
         }
-        let (entries, disabled) = state.withLock { state in
+        let (entries, disabled, copies, registered) = state.withLock { state in
             let all = list(&state)
             // Each of these names must be one of the font's, so only the fonts that have it are looked at.
-            guard let name = request.family ?? request.name ?? request.displayName else { return (all, state.disabled) }
-            return (state.named[name.lowercased()]?.map { all[$0] } ?? [], state.disabled)
+            guard let name = request.family ?? request.name ?? request.displayName else { return (all, state.disabled, state.copies, state.registered) }
+            return (state.named[name.lowercased()]?.map { all[$0] } ?? [], state.disabled, state.copies, state.registered)
+        }
+        /// With the fonts of the same names that a registered file has, or that one has beside it.
+        ///
+        /// QUIRK: Core Text matches both a font and the one of a registered copy of its file, the registered one first. Observed on macOS 27.0.1
+        /// with `CTFontDescriptorCreateMatchingFontDescriptors` for the family of Geneva and a copy of its file; `FontCatalogTests` pins it.
+        func withCopies(_ found: [Entry]) -> [Entry] {
+            guard !copies.isEmpty else { return found }
+            return found.flatMap { entry -> [Entry] in
+                guard let others = copies[entry.name.lowercased()] else { return [entry] }
+                let all = [entry] + others
+                func isRegistered(_ entry: Entry) -> Bool { entry.location.path.map(registered.contains) ?? false }
+                return all.filter(isRegistered) + all.filter { !isRegistered($0) }
+            }
         }
         let own = entries.filter { !disabled.contains($0.name) && (!$0.isHidden || request.name?.hasPrefix(".") == true || request.family?.hasPrefix(".") == true) }
         // A font that has just the name comes before a family of that name.
         if let name = request.name, case let exact = own.filter({ $0.name == name }), !exact.isEmpty {
-            return exact.filter { request.matches($0, ignoringTraits: ignoringTraits) }
+            return withCopies(exact.filter { request.matches($0, ignoringTraits: ignoringTraits) })
         }
-        return FontCatalog.ordered(own.filter { request.matches($0, ignoringTraits: ignoringTraits) })
+        return withCopies(FontCatalog.ordered(own.filter { request.matches($0, ignoringTraits: ignoringTraits) }))
     }
 
     /// Fonts with each family's together, the plainest first.

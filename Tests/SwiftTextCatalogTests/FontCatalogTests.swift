@@ -97,6 +97,19 @@ private func path(_ name: String) -> String {
         // A family's name finds its fonts, too.
         #expect(catalog.matches(FontRequest(name: family)).contains { $0.name == name })
         #expect(catalog.location(ofFirst: ["No Such Font", name]) == catalog.location(named: name))
+
+        // A copy of the file has a font of the same name: it is matched too, and is no other font where one is looked for by name.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftTextCatalogTests-\(UUID().uuidString).ttf").path
+        try FileManager.default.copyItem(atPath: file, toPath: copy)
+        defer { try? FileManager.default.removeItem(atPath: copy) }
+        let alone = catalog.matches(FontRequest(family: family)).filter { $0.name == name }
+        try catalog.register(path: copy)
+        let both = catalog.matches(FontRequest(family: family)).filter { $0.name == name }
+        #expect(alone.count == 1 && Set(both.compactMap(\.location.path)) == [file, copy], "\(both)")
+        #expect(catalog.matches(FontRequest(name: name)).count == 2 && catalog.entries(ofFamily: family).filter { $0.name == name }.count == 1)
+        try catalog.unregister(path: copy)
+        #expect(catalog.matches(FontRequest(family: family)).filter { $0.name == name } == alone)
+
         catalog.setEnabled(name, false)
         #expect(!catalog.isEnabled(name) && !catalog.matches(FontRequest(family: family)).contains { $0.name == name })
 

@@ -308,6 +308,26 @@ import CoreText
         }
     }
 
+    /// A caret of vertical text is after all that its glyph goes down, in a font whose tracking the shaper adds to text that goes
+    /// across, and in one whose letters lie on their side.
+    @Test(arguments: ["PingFangSC-Medium", "HiraginoSans-W3"], [12.0, 20])
+    func verticalCaretsAsCoreText(_ name: String, _ size: Double) throws {
+        let font = CTFontCreateWithName(name as CFString, size, nil)
+        guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
+              let face = (0 ..< 40).lazy.compactMap({ try? FontFace(path: url.path, index: $0) }).first(where: { $0.tables.postScriptName == name }) else { return }
+        for string in ["\u{6F22}", "\u{6F22}\u{6F22}a", "a\u{3042}\u{6F22}"] {
+            let native = [kCTFontAttributeName: font, kCTVerticalFormsAttributeName: true] as [CFString: Any]
+            let theirs = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary))
+            var own = Font(face: face, size: size)
+            own.tracking = 0
+            let ours = Self.line(string) { ($0.font, $0.isVertical) = (own, true) }
+            for index in 0 ... string.utf16.count {
+                let (place, other) = (ours.caret(at: index).primary, CTLineGetOffsetForStringIndex(theirs, index, nil))
+                #expect(abs(place - other) < 0.02, "\(string) \(index): \(place), not \(other)")
+            }
+        }
+    }
+
     /// Letters of several scripts are one run in some fonts, and one for each script in others.
     @Test(arguments: ["ArialMT", "TimesNewRomanPSMT", "CourierNewPSMT", "Georgia", "PTSans-Regular", "Tahoma", "STIXTwoText", "PTMono-Regular", "ArialUnicodeMS"])
     func scriptsAsCoreText(_ name: String) throws {

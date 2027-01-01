@@ -330,8 +330,12 @@ public final class AttributedText: Sendable {
     /// Whether a character takes room, as a line's end or a joiner doesn't.
     private static func shows(_ scalar: Unicode.Scalar) -> Bool {
         if scalar.value >= 0x20, scalar.value < 0x7F { return true }
-        return !scalar.properties.isDefaultIgnorableCodePoint
-            && ![.control, .lineSeparator, .paragraphSeparator].contains(scalar.properties.generalCategory)
+        let properties = scalar.properties
+        if properties.isDefaultIgnorableCodePoint { return false }
+        switch properties.generalCategory {
+        case .control, .lineSeparator, .paragraphSeparator: return false
+        default: return true
+        }
     }
 
     // MARK: Pieces

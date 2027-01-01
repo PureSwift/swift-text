@@ -16,10 +16,11 @@ struct FaceFinder {
     /// Goes on with characters of a style. One that only differs in what is between them, as where some have tracking, is the same.
     mutating func start(_ style: TextStyle) {
         var style = style
-        (style.kerning, style.features, style.stopsAtZero) = (nil, [], true)
+        // Text set from top to bottom may have other fonts stand in.
+        (style.kerning, style.features, style.stopsAtZero) = (nil, style.features.filter { $0.tag == "vrt2" }, true)
         if style == self.style { return }
         used = []
-        if style.font.face != self.style?.font.face || style.language != self.style?.language { others = [:] }
+        if style.font.face != self.style?.font.face || style.language != self.style?.language || style.features != self.style?.features { others = [:] }
         self.style = style
     }
 

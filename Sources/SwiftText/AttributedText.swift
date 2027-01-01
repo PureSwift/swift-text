@@ -426,7 +426,7 @@ public final class AttributedText: Sendable {
     public func line(_ range: Range<Int>? = nil, offset: Double = 0) -> TextLine {
         let range = range ?? 0 ..< count
         let text = text(for: range)
-        return TextLine(text: text, range: range, offset: offset, line: text.typesetter.line(range, offset: offset))
+        return TextLine(text: text, range: range, offset: offset, line: text.typesetter.line(range, offset: offset), isWhole: true)
     }
 }
 

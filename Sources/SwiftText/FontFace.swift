@@ -205,8 +205,21 @@ public final class FontFace: Sendable {
 
     /// The part of a unit that a glyph's advance has besides what HarfBuzz gives, which is rounded.
     func advanceRemainder(of glyph: UInt32) -> Double {
-        guard let change = changes?.change(of: glyph) else { return 0 }
-        return change - change.rounded()
+        guard let changes else { return 0 }
+        func remainder() -> Double {
+            let change = changes.change(of: glyph)
+            return change - change.rounded()
+        }
+        // Found once for each glyph: text is shaped again and again, and the tables of a variable font take work to read.
+        guard glyph < tables.glyphCount else { return remainder() }
+        return known.withLock { known in
+            if known.remainders.isEmpty { known.remainders = [Double](repeating: .nan, count: tables.glyphCount) }
+            let kept = known.remainders[Int(glyph)]
+            if !kept.isNaN { return kept }
+            let found = remainder()
+            known.remainders[Int(glyph)] = found
+            return found
+        }
     }
 
     /// A glyph's advance in font units, before kerning or other adjustments.

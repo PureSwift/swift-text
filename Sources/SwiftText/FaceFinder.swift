@@ -37,16 +37,21 @@ struct FaceFinder {
             return own
         }
         let found: FontFace
-        if let scalar, let known = others[scalar] {
-            found = known
+        if let scalar {
+            if let known = others[scalar] {
+                found = known
+            } else {
+                found = shaper.face(for: scalar, in: style)
+                others[scalar] = found
+            }
         } else {
             found = shaper.face(for: character(), in: style)
-            if let scalar { others[scalar] = found }
         }
         if found == own { used = [] }
         // Emoji are only drawn as pictures where they are found to be.
         guard found != own, found != used.first, !found.hasPictures else { return found }
-        let character = character()
+        // One of a single scalar is made from it, which is less work than to read it from the text.
+        let character = scalar.map { Character($0) } ?? character()
         let face = used.first { $0.covers(character) } ?? found
         // A font with a box for every character would keep all that follow.
         if !used.contains(face), !face.hasEveryCharacter { used.append(face) }

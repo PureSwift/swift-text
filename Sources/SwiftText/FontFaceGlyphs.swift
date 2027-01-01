@@ -274,12 +274,20 @@ extension FontFace {
         // glyphs are centered already.
         let across = advance(of: glyph), half = across / 2
         let x = tables.isCenteredForVerticalText ? 0 : -(isVaried || own == nil && isCompact ? half : half.rounded(.down))
-        if let (advance, bearing) = own {
+        if var (advance, bearing) = own.map({ (Double($0.advance), Double($0.bearing)) }) {
+            // Where the face is on its axes changes both. QUIRK: the advance is a whole number of units, unlike one
+            // across, and without a map of tops in VVAR a glyph's top is where its outline's own points for it go.
+            // Observed on macOS 27.0.1 in vertical lines of the system font's kana at eight sizes and two weights;
+            // `FontFaceTests.variedVerticalPlacesAsCoreText` pins it.
+            if let verticalChanges {
+                advance = (advance + verticalChanges.change(of: glyph)).rounded(.down)
+                bearing = verticalChanges.hasTops ? bearing + verticalChanges.topChange(of: glyph) : variedTop(of: glyph) ?? bearing
+            }
             // A glyph of an hvgl table is where it would be in its default weight.
             let isShape = table("hvgl") != nil, x = isShape ? -Double((tables.horizontalAdvance(index) ?? 0) / 2) : x
-            if let origin = tables.verticalOrigin(index) { return place(Double(advance), x, -Double(origin)) }
-            guard let box else { return isShape ? place(Double(advance), x, -Double(heights.ascent)) : place(Double(advance), 0, 0) }
-            return place(Double(advance), x, -(box.top + Double(bearing)))
+            if let origin = tables.verticalOrigin(index) { return place(advance, x, -Double(origin)) }
+            guard let box else { return isShape ? place(advance, x, -Double(heights.ascent)) : place(advance, 0, 0) }
+            return place(advance, x, -(box.top + bearing))
         }
         // What a face with axes says is rounded down in parts of 65536.
         let lost = isVaried && tables.unitsPerEm & (tables.unitsPerEm - 1) != 0 ? 1.0 : 0

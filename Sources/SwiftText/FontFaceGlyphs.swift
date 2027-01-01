@@ -148,7 +148,9 @@ extension FontFace {
                     continue
                 }
                 if known.advances[page].isEmpty, page * 256 < count {
-                    known.advances[page] = (page * 256 ..< min(page * 256 + 256, count)).map { horizontalAdvance(of: UInt32($0)) }
+                    // What is known is held here, so the advance that waits for it can't be asked.
+                    let found = (page * 256 ..< min(page * 256 + 256, count)).map { horizontalAdvance(of: UInt32($0), in: &known) }
+                    known.advances[page] = found
                 }
                 // Most that follow each other are of the same 256.
                 start = known.advances[page].withUnsafeBufferPointer { own in
@@ -174,7 +176,8 @@ extension FontFace {
                 guard glyph < count else { body(index, 0); continue }
                 if known.advances[glyph >> 8].isEmpty {
                     let first = glyph & ~255
-                    known.advances[glyph >> 8] = (first ..< min(first + 256, count)).map { horizontalAdvance(of: UInt32($0)) }
+                    let found = (first ..< min(first + 256, count)).map { horizontalAdvance(of: UInt32($0), in: &known) }
+                    known.advances[glyph >> 8] = found
                 }
                 body(index, known.advances[glyph >> 8][glyph & 255])
             }

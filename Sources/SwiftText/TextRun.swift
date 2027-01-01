@@ -144,8 +144,10 @@ public struct TextRun: Sendable {
                 glyphs[index].position.x = x + glyphs[index].offset.x
                 x += glyphs[index].advance
             }
-            // The line has all of that as kerning.
-            glyphs[end - 1].tracking = kerning - added
+            // The line has all of that as kerning, but for the tracking that the shaper added for text that goes across, which is
+            // left out of what a glyph goes down: the line has its caret after that already. `AttributedTextTests.verticalCaretsAsCoreText`
+            // pins it.
+            glyphs[end - 1].tracking = kerning - added + (font.tracking - font.addedTracking)
             start = end
         }
     }

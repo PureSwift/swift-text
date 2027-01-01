@@ -100,6 +100,17 @@ import Testing
         }
     }
 
+    /// A caret before a character that shows nothing is after the letter before it, not inside that, and at the line's start if no more shows after it.
+    @Test(arguments: ["ab\u{1}cd", "ab\u{7F}cd", "ab\u{1F}cd", "ab\u{80}cd", "ab\u{200B}cd", "ab\u{AD}cd", "ab\u{FEFF}cd", "ab\u{1}\u{1}cd", "ab\u{1}", "\u{1}ab",
+                      "ab\u{200B}", "ab\u{AD}", "ab\u{1}\u{1}", "ab\u{7F}", "ab\u{301}", "ab \u{1}", "ab\u{1} ", "\u{1}"])
+    func carets(_ text: String) throws {
+        guard let (font, face) = try Self.face("ArialMT") else { return }
+        let ours = Self.ours(text, face), theirs = Self.theirs(text, font)
+        for index in 0 ... text.utf16.count {
+            #expect(abs(ours.caret(at: index).primary - CTLineGetOffsetForStringIndex(theirs, index, nil)) < 0.01, "\(text.unicodeScalars.map { String($0.value, radix: 16) }) \(index)")
+        }
+    }
+
     /// What isn't there is of the font of what is before it, and doesn't keep letters of another font apart.
     @Test(arguments: ["\u{628}\u{200B}\u{628}", "\u{628}\u{AD}\u{628}", "\u{200B}\u{628}", "\u{628}\u{200B}", "a\u{200B}\u{628}", "\u{628}\u{200B}a", "\u{628}\u{200C}\u{628}"])
     func betweenLettersOfAnotherFont(_ text: String) throws {

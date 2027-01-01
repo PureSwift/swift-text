@@ -39,6 +39,22 @@ import Testing
         }
         #expect(parts > 0)
     }
+
+    /// Advances of many glyphs of a face with axes, which are found while what is known of its glyphs is held.
+    @Test func advancesOfFacesWithAxes() throws {
+        let path = "/System/Library/Fonts/SFNS.ttf"
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        let face = try FontFace(path: path, variations: ["wght": 512.5])
+        let glyphs: [UInt16] = [40, 41, 300, 2000, 41, UInt16(truncatingIfNeeded: face.tables.glyphCount - 1), 0xFFFF]
+        var each = [Double](repeating: -1, count: glyphs.count), all = each
+        glyphs.withUnsafeBufferPointer { glyphs in
+            face.forEachAdvance(of: glyphs) { each[$0] = $1 }
+            all.withUnsafeMutableBufferPointer { face.getAdvances(of: glyphs, $0.baseAddress!) }
+        }
+        #expect(each == glyphs.map { face.advance(of: UInt32($0)) })
+        #expect(all == each)
+        #expect(each.contains { $0 != $0.rounded() })
+    }
     #endif
 
     /// The characters below U+0300 that a face has.

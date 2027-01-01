@@ -183,7 +183,7 @@ public final class TextLine: Sendable {
         metrics.descent -= below
         if options.contains(.withoutLeading) { metrics.leading = 0 }
 
-        var left = isRightToLeft ? -line.trailingWhitespaceWidth : 0, right = left + width
+        var left = isRightToLeft ? -line.hangingWidth : 0, right = left + width
         if options.contains(.optical) || options.contains(.hangingPunctuation) {
             if isRightToLeft { left += trailingWhitespaceWidth } else { right -= trailingWhitespaceWidth }
         }

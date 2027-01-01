@@ -447,7 +447,12 @@ public final class Typesetter: Sendable {
     /// - Parameter token: A line of the token, which may be of another typesetter; `nil` for none.
     public func truncatedLine(_ range: Range<Int>, width: Double, at truncation: Truncation = .end, token: Line? = nil,
                               offset: Double = 0) -> Line? {
-        let line = line(range, offset: offset)
+        truncatedLine(range, width: width, at: truncation, token: token, offset: offset, whole: nil)
+    }
+
+    /// - Parameter whole: The line of all of `range` at `offset`, if it was made already, so that it isn't made again.
+    func truncatedLine(_ range: Range<Int>, width: Double, at truncation: Truncation, token: Line?, offset: Double, whole: Line?) -> Line? {
+        let line = whole ?? line(range, offset: offset)
         guard line.width > width + Self.slack else { return line }
         if line.width <= width + line.trailingWhitespaceWidth + Self.slack {
             return self.line(range, of: parts(of: range.lowerBound ..< contentEnd(of: range), offset: offset).map { LinePart(run: $0) })

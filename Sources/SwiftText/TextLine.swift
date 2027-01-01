@@ -16,6 +16,9 @@ public final class TextLine: Sendable {
     /// How tall its paragraph's style makes it.
     private let styled: LineMetrics?
 
+    /// Whether it is its range's line as the typesetter makes it, not one made wider, narrower or shorter.
+    private let isWhole: Bool
+
     /// The part of the text it was made of; that of a truncated line is its original's.
     public let range: Range<Int>
 
@@ -28,7 +31,9 @@ public final class TextLine: Sendable {
     /// One for all lines, as it is only held for as long as it takes to read or set the places.
     private static let placesLock = Locked(())
 
-    init(text: AttributedText, range: Range<Int>, offset: Double, line: Line, token: AttributedText? = nil, metrics: LineMetrics? = nil) {
+    init(text: AttributedText, range: Range<Int>, offset: Double, line: Line, token: AttributedText? = nil, metrics: LineMetrics? = nil,
+         isWhole: Bool = false) {
+        self.isWhole = isWhole
         self.text = text
         self.range = range.lowerBound ..< min(range.upperBound, line.caretEnd)
         self.offset = offset
@@ -305,7 +310,7 @@ public final class TextLine: Sendable {
     /// truncated already, and `nil` if the token doesn't.
     public func truncated(width: Double, at truncation: Typesetter.Truncation = .end, token: TextLine? = nil) -> TextLine? {
         if self.width <= width || line.runs.contains(where: \.isToken) { return self }
-        return text.typesetter.truncatedLine(range, width: width, at: truncation, token: token?.line, offset: offset).map {
+        return text.typesetter.truncatedLine(range, width: width, at: truncation, token: token?.line, offset: offset, whole: isWhole ? line : nil).map {
             TextLine(text: text, range: range, offset: offset, line: $0, token: token?.text)
         }
     }

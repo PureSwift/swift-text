@@ -77,6 +77,17 @@ import Testing
         }
     }
 
+    /// An accent after a character that shows nothing isn't put on the letter before that: the two are glyphs of their own, where Core
+    /// Text has them too. In Helvetica and the font of user interfaces the accent is elsewhere than Core Text's.
+    @Test(arguments: ["TimesNewRomanPSMT", "Georgia", "Helvetica"], ["a\u{AD}\u{301}b", "a\u{200B}\u{301}b", "a\u{2060}\u{301}b", "a\u{FEFF}\u{301}b", "a\u{AD}\u{323}b", "e\u{AD}\u{302}b",
+                                                                   "a\u{AD}\u{301}\u{323}b", "ab\u{AD}\u{301}", "\u{AD}\u{301}b", "a\u{AD}b\u{301}"])
+    func accentsAfter(_ name: String, _ text: String) throws {
+        guard let (font, face) = try Self.face(name) else { return }
+        let ours = Self.runs(Self.ours(text, face)), theirs = Self.runs(Self.theirs(text, font))
+        #expect(ours.map(\.ids) == theirs.map(\.ids) && ours.map(\.indexes) == theirs.map(\.indexes), "\(name) \(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)")
+        if name != "Helvetica" { #expect(ours == theirs, "\(name) \(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)") }
+    }
+
     /// Those of Hebrew letters, which one font has.
     @Test(arguments: ["\u{5D0}\u{200B}\u{5D1}", "\u{200B}\u{5D0}", "\u{5D0}\u{200B}", "\u{5D0}\u{200F}a", "a\u{200F}\u{5D0}", "\u{200F}\u{5D0}", "a\u{200E}\u{5D0}", "a\u{202A}\u{5D0}b\u{202C}c",
                       "\u{5D0}\u{202A}b\u{202C}\u{5D1}", "\u{5D0}\u{2067}\u{5D1}\u{2069}\u{5D2}", "\u{5D0}b\u{2066}c\u{2069}d\u{5D1}", "a\u{5D0}\u{2066}b\u{2069}c", "\u{5D0}\u{200E}\u{5D1}",

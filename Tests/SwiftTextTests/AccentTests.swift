@@ -138,12 +138,21 @@ import CoreText
                      "\u{302A}\u{302B}"].map { letter + $0 }, name)
     }
 
+    /// Accents right after a tab, which take no room.
+    @Test(arguments: ["Helvetica", "Times-Roman", "Courier", "Menlo-Regular", "Georgia", "ArialMT", "HelveticaNeue"])
+    func afterTabsAsCoreText(name: String) throws {
+        try compare(["\t\u{301}", "a\t\u{301}", "a\t\u{301}b", "a\t\u{327}", "a\t\u{308}\u{301}b", "a\t\u{323}b\t\u{301}", "\t\u{301}\u{308}b",
+                     "a\t\u{301}\u{301}b", "a\t\u{301}\u{308} "], name, besides: ["\t"])
+    }
+
     /// Compares texts that a font has all the characters of with Core Text's.
-    private func compare(_ texts: [String], _ name: String) throws {
+    ///
+    /// - Parameter besides: Characters that the font needs no glyph for.
+    private func compare(_ texts: [String], _ name: String, besides: Set<Unicode.Scalar> = []) throws {
         let font = CTFontCreateWithName(name as CFString, 100, nil)
         guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL else { return }
         let face = try #require((0 ..< 40).lazy.compactMap { try? FontFace(path: url.path, index: $0) }.first { $0.tables.postScriptName == name })
-        for text in texts where text.unicodeScalars.allSatisfy({ face.glyph(for: $0) != nil }) {
+        for text in texts where text.unicodeScalars.allSatisfy({ besides.contains($0) || face.glyph(for: $0) != nil }) {
             let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary))
             let styled = StyledText(text, style: TextStyle(font: Font(face: face, size: 100)))
             let ours = Typesetter(styled, shaper: TextShaper(fallback: FallbackList([]))).line(styled.units.indices)

@@ -48,6 +48,46 @@ import Testing
         #expect(fallback.asked.withLock { $0 } == ["\u{5D0}": 1, "\u{5D1}": 1] && fallback.adjusted.withLock { $0 } == 1)
     }
 
+    /// A fallback that says when its answers change is asked once for a character that comes in one text after another,
+    /// and again after a change; one that doesn't say is asked for each text.
+    @Test func fallbackAnswersAreKeptUntilTheyChange() {
+        final class Counting: FontFallback {
+            let asked = Locked(0), changes: Locked<Int?>
+            init(_ changes: Int?) { self.changes = Locked(changes) }
+            var changeCount: Int? { changes.withLock { $0 } }
+            func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace? {
+                asked.withLock { $0 += 1 }
+                return Fixtures.face(changes.withLock { $0 } == 2 ? Fixtures.thai : Fixtures.hebrew)
+            }
+        }
+        let style = TextStyle(font: Font(face: inter, size: 10))
+        func faces(_ shaper: TextShaper, _ text: String) -> [FontFace] { shaper.shape(StyledText(text, style: style)).map(\.font.face) }
+        let hebrew = Fixtures.face(Fixtures.hebrew)
+
+        let kept = Counting(1), keeping = TextShaper(fallback: kept)
+        #expect(faces(keeping, "a\u{5D0}") == [inter, hebrew] && faces(keeping, "b\u{5D0}") == [inter, hebrew])
+        #expect(kept.asked.withLock { $0 } == 1)
+        kept.changes.withLock { $0 = 2 }
+        #expect(faces(keeping, "c\u{5D0}") == [inter, Fixtures.face(Fixtures.thai)] && kept.asked.withLock { $0 } == 2)
+
+        let asking = Counting(nil), unkept = TextShaper(fallback: asking)
+        #expect(faces(unkept, "a\u{5D0}") == [inter, hebrew] && faces(unkept, "b\u{5D0}") == [inter, hebrew])
+        #expect(asking.asked.withLock { $0 } == 2)
+    }
+
+    /// A key made of a whole text is the one made of the part of it that counts.
+    @Test func cacheKeysOfPartsOfTexts() {
+        func key(_ units: [UInt16], _ context: Range<Int>?) -> ShapingCache.Key {
+            ShapingCache.Key(face: inter, units: units, range: 1 ..< 2, script: "Latn", isRightToLeft: false, language: nil, features: [], context: context)
+        }
+        let whole = key(Array("xxabcxx".utf16), 2 ..< 5), part = key(Array("abc".utf16), nil)
+        #expect(whole == part && whole.hashValue == part.hashValue && whole.alone.units == part.units && whole.alone.context == nil)
+        #expect(whole != key(Array("xxabdxx".utf16), 2 ..< 5) && whole != key(Array("xxabcxx".utf16), 1 ..< 5))
+        var cache = ShapingCache(limit: 4)
+        cache[part] = ShapedItem(glyphs: [])
+        #expect(cache[whole] != nil)
+    }
+
     @Test func runsCoverTheText() {
         let style = TextStyle(font: Font(face: inter, size: 10))
         // Unpaired surrogates too, which a UTF-16 string can hold.

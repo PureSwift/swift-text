@@ -156,7 +156,9 @@ public final class Typesetter: Sendable {
         guard start < text.units.count else { return start }
         let breaks = breaks, measures = measures
         var best: Int?
-        for end in start + 1 ... text.units.count where breaks[end] != .prohibited && measures.startsCharacter[end] {
+        // QUIRK: A line may end after a space that an accent or a joiner follows, though the two are one character. Observed on macOS 27.0.1 with
+        // `CTTypesetterSuggestLineBreak` for a space before U+0301 and before U+200D, at 52 widths; `BreakTests` pins it for the accent.
+        for end in start + 1 ... text.units.count where breaks[end] != .prohibited && (measures.startsCharacter[end] || text.units[end - 1] == 0x20) {
             guard self.width(of: start ..< contentEnd(of: start ..< end), offset: offset, measures) <= width + Self.slack else {
                 best = spacesEnd(in: max(start + 1, contentEnd(of: start ..< (best ?? start))) ..< end, from: start, width: width, offset: offset, measures) ?? best
                 break
@@ -180,7 +182,7 @@ public final class Typesetter: Sendable {
     /// Where a line ends whose first character that doesn't fit is a space in part of the text; `nil` if that is another character.
     ///
     /// QUIRK: Such a line ends after its spaces whatever follows them, such as a word joiner or a space of no width, before which none ends if the spaces fit.
-    /// Observed on macOS 27.0.1 with 972 texts at 52 widths, but for an accent or a joiner right after a space; `BreakTests` pins it.
+    /// Observed on macOS 27.0.1 with 972 texts at 52 widths, but for a joiner right after a space; `BreakTests` pins it.
     private func spacesEnd(in part: Range<Int>, from start: Int, width: Double, offset: Double, _ measures: Measures) -> Int? {
         for index in part where isSpace(index) {
             guard self.width(of: start ..< index, offset: offset, measures) <= width + Self.slack else { return nil }

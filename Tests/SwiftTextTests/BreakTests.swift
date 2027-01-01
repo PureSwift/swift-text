@@ -5,10 +5,14 @@ import Foundation
 import Testing
 @testable import SwiftText
 
-/// Where lines end at spaces that don't fit, but for an accent or a joiner right after one.
+/// Where lines end at spaces that don't fit, and at spaces before accents, but for a joiner right after a space.
 @Suite struct BreakTests {
 
     private static let characters: [Unicode.Scalar] = ["a", " ", "\t", "\u{A0}", "\u{3000}", "\u{2003}", "\u{4E00}", "!", "(", "-", "\u{200B}", "\u{5D0}", "1", "\u{2060}", "\u{AD}"]
+
+    /// An accent after each of them but a tab, after which Core Text gives it no room.
+    @Test(arguments: characters.filter { $0 != "\t" })
+    func beforeAccents(_ first: Unicode.Scalar) throws { try asCoreText(first, "\u{301}") }
 
     @Test(arguments: characters, characters)
     func asCoreText(_ first: Unicode.Scalar, _ second: Unicode.Scalar) throws {

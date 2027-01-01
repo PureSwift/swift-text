@@ -14,11 +14,18 @@ public protocol FontFallback: Sendable {
     /// tracking. Its face and size stay. By default it stays as it is. A ``TextShaper`` keeps the answer, so
     /// it must be the same each time.
     func adjusted(_ font: Font) -> Font
+
+    /// A number that is another whenever ``face(for:insteadOf:language:)`` may answer differently than it did, as after fonts
+    /// are installed; `nil`, the default, if that can't be told. While it stays the same a ``TextShaper`` keeps the answers
+    /// for characters of one scalar, and doesn't ask again for each text.
+    var changeCount: Int? { get }
 }
 
 extension FontFallback {
 
     public func adjusted(_ font: Font) -> Font { font }
+
+    public var changeCount: Int? { nil }
 }
 
 /// Falls back to the first of a list of faces that has the character.
@@ -33,6 +40,9 @@ public struct FallbackList: FontFallback {
     public func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace? {
         faces.first { $0.covers(character) }
     }
+
+    /// The list is a value, so a shaper's copy of it doesn't change.
+    public var changeCount: Int? { 0 }
 }
 
 /// Falls back to the installed font FontConfig finds closest to the text's own, in family, weight,
@@ -71,6 +81,9 @@ public final class SystemFontFallback: FontFallback {
     private let state = Locked(State())
 
     public init() {}
+
+    /// What it found for a character is kept for as long as the process runs.
+    public var changeCount: Int? { 0 }
 
     public func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace? {
         let request = Request(character: character, face: face, language: language)

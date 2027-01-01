@@ -24,6 +24,23 @@ import Testing
         }
     }
 
+    #if canImport(Darwin)
+    /// The part of a unit that a variable font's glyph has is what its tables give, the first time it is asked for and after.
+    @Test func remaindersAskedAgain() throws {
+        let path = "/System/Library/Fonts/SFNS.ttf"
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        let face = try FontFace(path: path, variations: ["wght": 512.5]), changes = try #require(VariedAdvances(face.tables))
+        let count = UInt32(face.tables.glyphCount)
+        var parts = 0
+        for glyph in [0, 40, 41, 2000, count - 1, count, 0xFFFFF] {
+            let change = changes.change(of: glyph), expected = change - change.rounded()
+            #expect(face.advanceRemainder(of: glyph) == expected && face.advanceRemainder(of: glyph) == expected)
+            if expected != 0 { parts += 1 }
+        }
+        #expect(parts > 0)
+    }
+    #endif
+
     /// The characters below U+0300 that a face has.
     @Test func firstCharacters() {
         for face in Self.faces {

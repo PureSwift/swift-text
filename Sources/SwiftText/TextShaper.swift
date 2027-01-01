@@ -94,6 +94,8 @@ public final class TextShaper: Sendable {
     private let cache: Locked<ShapingCache>
     /// The fonts that stand in for others, by what they were before ``fallback`` adjusted them.
     private let adjusted = Locked([Font: Font]())
+    /// The faces that characters of one scalar are drawn in, as found while the fallback's change count was this.
+    private let faces = Locked((changes: 0, found: [FaceRequest: FontFace]()))
 
     /// - Parameters:
     ///   - fallback: Finds fonts for characters a text's own font lacks.
@@ -199,6 +201,36 @@ public final class TextShaper: Sendable {
         return fallback.face(for: Character(base), insteadOf: own, language: style.language) ?? own
     }
 
+    /// The face a character of one scalar is drawn in. Unlike ``face(for:in:)`` it keeps what it found, where the
+    /// fallback says when that changes, so that a text new to the shaper costs a lookup for each such character.
+    func face(for scalar: Unicode.Scalar, in style: TextStyle) -> FontFace {
+        guard let changes = fallback.changeCount else { return face(for: Character(scalar), in: style) }
+        let request = FaceRequest(scalar: scalar, face: style.font.face, language: style.language)
+        let known = faces.withLock { kept -> FontFace? in
+            if kept.changes != changes { kept = (changes, [:]) }
+            return kept.found[request]
+        }
+        if let known { return known }
+        // Asked for outside the lock, as shaping is.
+        let found = face(for: Character(scalar), in: style)
+        faces.withLock { kept in
+            guard kept.changes == changes else { return }
+            if kept.found.count >= Self.facesLimit { kept.found = [:] }
+            kept.found[request] = found
+        }
+        return found
+    }
+
+    /// A character of one scalar, and the style's face and language that decide what it is drawn in.
+    private struct FaceRequest: Hashable {
+        let scalar: Unicode.Scalar
+        let face: FontFace
+        let language: String?
+    }
+
+    /// How many characters' faces to keep.
+    private static let facesLimit = 8192
+
     /// The font of a face that text in a font is drawn in.
     func font(_ face: FontFace, for font: Font) -> Font {
         if face == font.face { return font }
@@ -235,8 +267,10 @@ public final class TextShaper: Sendable {
         // Kana and ideographs are the same beside anything, so they are only shaped once for all that they are beside.
         let joins = joins && !text.units[item.range].allSatisfy { $0 >= 0x3001 && isAlone($0) }
         let context = joins ? context(of: item.range, in: text, within: bounds) : item.range
-        var runs = [shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)]
-        if kerns { Self.kern(&runs, of: text) }
+        let run = shape(item, of: text, as: shaped(item, context, of: text, features: item.shapedFeatures), in: context)
+        guard kerns else { return run }
+        var runs = [run]
+        Self.kern(&runs, of: text)
         return runs[0]
     }
 
@@ -254,18 +288,22 @@ public final class TextShaper: Sendable {
     func shaped(_ item: Item, _ context: Range<Int>, of text: StyledText, features: [FontFeature], ranged: [RangedFeature] = []) -> ShapedItem {
         let key = ShapingCache.Key(
             face: item.face,
-            units: context == text.units.indices ? text.units : Array(text.units[context]),
+            units: text.units,
             range: item.range.lowerBound - context.lowerBound ..< item.range.upperBound - context.lowerBound,
             script: item.script,
             isRightToLeft: item.level % 2 == 1,
             language: item.style.language,
             features: features,
-            ranged: ranged
+            ranged: ranged,
+            context: context
         )
+        let hash = key.hashValue
         // Shaped outside the lock: two threads may both shape a text new to them, to the same glyphs.
-        if let known = cache.withLock({ $0[key] }) { return known }
-        let shaped = Self.shape(key)
-        cache.withLock { $0[key] = shaped }
+        if let known = cache.withLock({ $0[ShapingCache.HashedKey(key, hash)] }) { return known }
+        // Only what is new is kept, with its own copy of the part of the text it is in.
+        let kept = key.alone
+        let shaped = Self.shape(kept)
+        cache.withLock { $0[ShapingCache.HashedKey(kept, hash)] = shaped }
         return shaped
     }
 
@@ -490,14 +528,16 @@ public final class TextShaper: Sendable {
 
     /// The glyphs of text across that has no accents to place, controls or letters that go another way.
     private static func plain(_ key: ShapingCache.Key, _ features: [FontFeature], _ script: Script) -> ShapedItem {
+        let omitted = VerticalText.omitted(from: features, isVertical: false, isDown: false)
         var settings: [Feature] = []
+        settings.reserveCapacity(features.count + key.ranged.count + omitted.count)
         for feature in features {
             if let own = try? Feature(tag: feature.tag, value: UInt32(clamping: feature.value)) { settings.append(own) }
         }
         for ranged in key.ranged {
             if let own = try? Feature(tag: ranged.feature.tag, value: UInt32(clamping: ranged.feature.value), range: ranged.range) { settings.append(own) }
         }
-        settings += VerticalText.omitted(from: features, isVertical: false, isDown: false)
+        settings += omitted
         let shaped = key.face.shaping.shape(utf16: key.units, range: key.range, features: settings, direction: .leftToRight, script: script,
                                             language: key.language.map { Language($0) } ?? noLanguage, clusters: .characters).glyphs
         var glyphs: [ShapedItem.Glyph] = []
@@ -626,17 +666,54 @@ struct ShapingCache: Sendable {
         let features: [FontFeature]
         /// The features asked of parts of the units.
         var ranged: [RangedFeature] = []
+        /// The part of ``units`` that counts, which ``range`` is in, if not all of them: a key to look for is made of a
+        /// whole text without a copy of it.
+        var context: Range<Int>?
+
+        /// The key with only the units that count.
+        var alone: Key {
+            guard let context, context != units.indices else { return self }
+            var key = self
+            key.units = Array(units[context])
+            key.context = nil
+            return key
+        }
+
+        static func == (lhs: Key, rhs: Key) -> Bool {
+            lhs.face == rhs.face && lhs.range == rhs.range && lhs.isRightToLeft == rhs.isRightToLeft && lhs.script == rhs.script
+                && lhs.language == rhs.language && lhs.features == rhs.features && lhs.ranged == rhs.ranged
+                && lhs.units[lhs.context ?? lhs.units.indices] == rhs.units[rhs.context ?? rhs.units.indices]
+        }
 
         func hash(into hasher: inout Hasher) {
             hasher.combine(face)
-            units.withUnsafeBytes { hasher.combine(bytes: $0) }
+            units.withUnsafeBytes { bytes in
+                let context = context ?? units.indices
+                hasher.combine(bytes: UnsafeRawBufferPointer(rebasing: bytes[context.lowerBound * 2 ..< context.upperBound * 2]))
+            }
             hasher.combine(range)
         }
     }
 
+    /// A key with its hash, which is found once for the times it is looked for, kept and moved as the cache grows.
+    struct HashedKey: Hashable, Sendable {
+        let key: Key
+        private let hash: Int
+
+        /// - Parameter hash: The key's hash value, if it is known.
+        init(_ key: Key, _ hash: Int? = nil) {
+            self.key = key
+            self.hash = hash ?? key.hashValue
+        }
+
+        static func == (lhs: HashedKey, rhs: HashedKey) -> Bool { lhs.hash == rhs.hash && lhs.key == rhs.key }
+
+        func hash(into hasher: inout Hasher) { hasher.combine(hash) }
+    }
+
     private let limit: Int
-    private var new: [Key: ShapedItem] = [:]
-    private var old: [Key: ShapedItem] = [:]
+    private var new: [HashedKey: ShapedItem] = [:]
+    private var old: [HashedKey: ShapedItem] = [:]
 
     init(limit: Int) {
         self.limit = limit
@@ -645,9 +722,14 @@ struct ShapingCache: Sendable {
     var count: Int { new.count + old.count }
 
     subscript(key: Key) -> ShapedItem? {
+        mutating get { self[HashedKey(key)] }
+        set { self[HashedKey(key)] = newValue }
+    }
+
+    subscript(key: HashedKey) -> ShapedItem? {
         mutating get {
             if let item = new[key] { return item }
-            guard let item = old.removeValue(forKey: key) else { return nil }
+            guard !old.isEmpty, let item = old.removeValue(forKey: key) else { return nil }
             insert(item, for: key)
             return item
         }
@@ -657,10 +739,11 @@ struct ShapingCache: Sendable {
         }
     }
 
-    private mutating func insert(_ item: ShapedItem, for key: Key) {
+    private mutating func insert(_ item: ShapedItem, for key: HashedKey) {
         if new.count >= max(1, limit / 2) {
             old = new
-            new = [:]
+            // With room for as many as the last had, so that it doesn't grow to that step by step again.
+            new = Dictionary(minimumCapacity: old.count)
         }
         new[key] = item
     }

@@ -295,7 +295,16 @@ public final class Typesetter: Sendable {
             let next = number < tabs.count ? min(tabs[number], range.upperBound) : range.upperBound
             var width = 0.0
             if let stop = style.tabs.stop(after: place) {
-                width = max(0, stop.position - place - room(beforeStopOf: stop, for: tab + 1 ..< next, measures.advances))
+                let isRightToLeft = isRightToLeft(at: tab)
+                let given = stop.alignment
+                var stop = stop
+                stop.alignment = given.resolved(isRightToLeft: isRightToLeft)
+                width = stop.position - place - room(beforeStopOf: stop, for: tab + 1 ..< next, measures.advances)
+                // QUIRK: Text too long to end at a left stop, in a paragraph that runs right to left, starts at the stop. Text too long to end at a
+                // right stop in one that runs left to right starts where the tab is. Observed on macOS 27.0.1 with lines of four texts and stops at
+                // 55 and 70; `TabTests` pins it.
+                if width < 0, isRightToLeft, given == .left { width = stop.position - place }
+                width = max(0, width)
             }
             widths.append((tab, width))
             place += width
@@ -312,9 +321,9 @@ public final class Typesetter: Sendable {
         }
         let width = advances[range.upperBound] - advances[range.lowerBound]
         return switch stop.alignment {
-        case .start: 0
+        case .start, .left: 0
         case .center: width / 2
-        case .end: width
+        case .end, .right: width
         }
     }
 
@@ -427,12 +436,22 @@ public final class Typesetter: Sendable {
             for glyph in part.run.glyphs where glyph.stringIndex >= content { trailing += glyph.advance }
         }
         // Spaces at the end of a line that runs right to left are left of where the line is drawn from.
-        var x = baseLevel % 2 == 1 ? -trailing : 0
+        // QUIRK: A tab there isn't, nor are spaces before it: only the spaces after the last tab are. Observed on macOS 27.0.1 with thirteen
+        // ends of lines and three lists of stops; `TabTests` pins it.
+        var hanging = trailing
+        if baseLevel % 2 == 1, let tab = (content ..< range.upperBound).last(where: { text.units[$0] == 0x09 }) {
+            hanging = 0
+            for part in parts where part.run.range.upperBound > tab + 1 && !part.isToken {
+                for glyph in part.run.glyphs where glyph.stringIndex > tab { hanging += glyph.advance }
+            }
+        }
+        var x = baseLevel % 2 == 1 ? -hanging : 0
         let placed = order.map { index in
             defer { x += parts[index].run.width }
             return PlacedRun(run: parts[index].run, x: x, isToken: parts[index].isToken, tokenCarets: parts[index].tokenCarets)
         }
-        return Line(range: range, omitted: omitted, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing, typesetter: self)
+        return Line(range: range, omitted: omitted, runs: placed, isRightToLeft: baseLevel % 2 == 1, trailingWhitespaceWidth: trailing, hangingWidth: hanging,
+                    typesetter: self)
     }
 
     // MARK: Shortening and stretching

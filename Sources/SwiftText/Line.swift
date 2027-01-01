@@ -24,12 +24,17 @@ public struct Line: Sendable {
     /// How much of its width is spaces at its end.
     public let trailingWhitespaceWidth: Double
 
+    /// How much of ``trailingWhitespaceWidth`` is left of where a line that runs right to left is drawn from: all of it, but for tabs and
+    /// what is before them.
+    let hangingWidth: Double
+
     /// What knows of its characters.
     private let typesetter: Typesetter
 
     /// - Parameter omitted: How many units before its range's end the last caret is.
-    init(range: Range<Int>, omitted: Int = 0, runs: [PlacedRun], isRightToLeft: Bool, trailingWhitespaceWidth: Double,
+    init(range: Range<Int>, omitted: Int = 0, runs: [PlacedRun], isRightToLeft: Bool, trailingWhitespaceWidth: Double, hangingWidth: Double? = nil,
          typesetter: Typesetter) {
+        self.hangingWidth = hangingWidth ?? trailingWhitespaceWidth
         self.range = range
         caretEnd = range.upperBound - omitted
         self.runs = runs
@@ -87,7 +92,7 @@ public struct Line: Sendable {
 
     private func carets(_ cells: [Cell]) -> [Caret] {
         // The line's own ends, as if text in its direction came after it.
-        let left = isRightToLeft ? -trailingWhitespaceWidth : 0
+        let left = isRightToLeft ? -hangingWidth : 0
         let end = isRightToLeft ? left : left + width - kerningAtEnd
         guard !cells.isEmpty else { return [Caret(index: range.lowerBound, primary: 0, secondary: 0)] }
         return (0 ... cells.count).map { position in

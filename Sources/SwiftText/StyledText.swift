@@ -69,47 +69,108 @@ public struct StyleRun: Hashable, Sendable {
 }
 
 /// What affects how text is shaped and set in lines.
+///
+/// A style is kept with every part of a text, its glyphs and its lines, so a copy of one shares what it holds until one
+/// of the two is changed.
 public struct TextStyle: Hashable, Sendable {
 
+    /// What a style holds, which copies of it share.
+    private final class Storage: @unchecked Sendable {
+        var values: Values
+        init(_ values: Values) { self.values = values }
+    }
+
+    private struct Values: Hashable, Sendable {
+        var font: Font
+        var language: String?
+        var features: [FontFeature]
+        var kerning: Double?
+        var stopsAtZero = true
+        var box: Box?
+        var tabs = TabStops()
+        var tag = 0
+        var group: Int? = 0
+    }
+
+    private var storage: Storage
+
+    /// The values, to change; those of a style that shares them are copied first.
+    private var values: Values {
+        get { storage.values }
+        _modify {
+            if !isKnownUniquelyReferenced(&storage) { storage = Storage(storage.values) }
+            yield &storage.values
+        }
+    }
+
     /// The font asked for; characters it lacks are drawn in another.
-    public var font: Font
+    public var font: Font {
+        get { storage.values.font }
+        _modify { yield &values.font }
+    }
 
     /// The text's language, as a BCP 47 tag such as `tr`, where a font draws some letters
     /// differently for it.
-    public var language: String?
+    public var language: String? {
+        get { storage.values.language }
+        _modify { yield &values.language }
+    }
 
-    public var features: [FontFeature]
+    public var features: [FontFeature] {
+        get { storage.values.features }
+        _modify { yield &values.features }
+    }
 
     /// Points added after each character. `0` turns the font's own kerning off, and `nil`, like any
     /// other amount, leaves it on.
     ///
     /// Kerning below 0 brings characters together until they take no room, as in Core Text, but doesn't put one before
     /// another. Observed on macOS 27.0.1 with kerning of -13 and -30 at 20 points.
-    public var kerning: Double?
+    public var kerning: Double? {
+        get { storage.values.kerning }
+        _modify { yield &values.kerning }
+    }
 
     /// Whether ``kerning`` leaves no character with less than no room. It isn't so where that is a font's own tracking,
     /// which is part of its advances.
-    var stopsAtZero = true
+    var stopsAtZero: Bool {
+        get { storage.values.stopsAtZero }
+        _modify { yield &values.stopsAtZero }
+    }
 
     /// The room each character takes instead of being drawn, as for a picture set in text.
-    public var box: Box?
+    public var box: Box? {
+        get { storage.values.box }
+        _modify { yield &values.box }
+    }
 
     /// Where the tabs of a line that starts in this style go.
-    public var tabs = TabStops()
+    public var tabs: TabStops {
+        get { storage.values.tabs }
+        _modify { yield &values.tabs }
+    }
 
     /// A number of the caller's own. Parts of a text whose tags differ are in different runs, so that
     /// each run can be told by its tag.
-    public var tag = 0
+    public var tag: Int {
+        get { storage.values.tag }
+        _modify { yield &values.tag }
+    }
 
     /// Parts beside each other in one font are shaped as one text if they are of one group: letters are kerned and join over
     /// their ends. A part of no group is shaped on its own.
-    public var group: Int? = 0
+    public var group: Int? {
+        get { storage.values.group }
+        _modify { yield &values.group }
+    }
 
     public init(font: Font, language: String? = nil, features: [FontFeature] = []) {
-        self.font = font
-        self.language = language
-        self.features = features
+        storage = Storage(Values(font: font, language: language, features: features))
     }
+
+    public static func == (lhs: TextStyle, rhs: TextStyle) -> Bool { lhs.storage === rhs.storage || lhs.storage.values == rhs.storage.values }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(storage.values) }
 }
 
 /// Room in a line, in points.

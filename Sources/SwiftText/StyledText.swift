@@ -193,7 +193,11 @@ public struct Box: Hashable, Sendable {
 /// to left.
 public struct TabStops: Hashable, Sendable {
 
-    /// The stops, from the first on. With `nil`, Core Text's own: twelve, 28 points apart.
+    /// The stops, in the order a tab tries them: it goes to the first that is after it. With `nil`, Core Text's own: twelve, 28 points apart.
+    ///
+    /// QUIRK: Stops that aren't in order stay as they are given, so one that comes after a farther one is passed over by a tab before both, and
+    /// the stops ``interval`` apart are counted from the last given, wherever that is. Observed on macOS 27.0.1 with five lists of stops and three
+    /// texts; `TabTests` pins it.
     public var stops: [TabStop]?
 
     /// How far apart the stops after the last of ``stops`` are. With `0` there are none, and tabs past
@@ -203,7 +207,7 @@ public struct TabStops: Hashable, Sendable {
     private static let standard = (1 ... 12).map { TabStop(at: 28 * Double($0)) }
 
     public init(_ stops: [TabStop]? = nil, interval: Double = 0) {
-        self.stops = stops?.sorted { $0.position < $1.position }
+        self.stops = stops
         self.interval = interval
     }
 
@@ -222,8 +226,27 @@ public struct TabStops: Hashable, Sendable {
 /// A place in a line that the text after a tab starts at, ends at or is around.
 public struct TabStop: Hashable, Sendable {
 
+    /// Which part of the text after the tab is at the stop.
     public enum Alignment: Hashable, Sendable {
-        case start, center, end
+        /// Where the text starts.
+        case start
+        /// Its middle.
+        case center
+        /// Where the text ends.
+        case end
+        /// Its left end: where it starts in a paragraph that runs left to right, and where it ends in one that runs right to left.
+        case left
+        /// Its right end: where it ends in a paragraph that runs left to right, and where it starts in one that runs right to left.
+        case right
+
+        /// The alignment in a paragraph of a direction, as ``start``, ``center`` or ``end``.
+        func resolved(isRightToLeft: Bool) -> Alignment {
+            switch self {
+            case .start, .center, .end: self
+            case .left: isRightToLeft ? .end : .start
+            case .right: isRightToLeft ? .start : .end
+            }
+        }
     }
 
     public var position: Double

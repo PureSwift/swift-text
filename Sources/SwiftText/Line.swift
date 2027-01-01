@@ -142,13 +142,16 @@ public struct Line: Sendable {
         fileprivate let isInOrder: Bool
         /// Where the glyphs' part of the text ends, and the left end of all characters; `nil` without any.
         fileprivate let glyphsEnd: Int?, left: Double?
+        /// Where the text ends that isn't left out of shaping; `nil` if none of it is left out after that.
+        fileprivate let shownEnd: Int?
     }
 
     /// The places, for asking of more than one.
     var places: Places {
         let goesLeft = goesLeft, cells = cells, carets = goesLeft ? caretsToTheLeft : carets(cells)
         return Places(goesLeft: goesLeft, cells: cells, carets: carets, isInOrder: zip(carets, carets.dropFirst()).allSatisfy { $0.index <= $1.index },
-                      glyphsEnd: runs.map(\.run.range.upperBound).max(), left: cells.map(\.left).min())
+                      glyphsEnd: runs.map(\.run.range.upperBound).max(), left: cells.map(\.left).min(),
+                      shownEnd: cells.contains(where: \.isLeftOut) ? cells.lazy.filter { !$0.isLeftOut }.map(\.range.upperBound).max() : nil)
     }
 
     func caret(at index: Int, _ places: Places) -> Caret {
@@ -161,7 +164,10 @@ public struct Line: Sendable {
             if places.isInOrder { return next < carets.count - 1 && carets[next].index < caretEnd }
             return carets.dropLast().contains { index ..< caretEnd ~= $0.index }
         }
-        if isPastGlyphs || index >= range.lowerBound && index < caretEnd && !hasGlyph() {
+        // QUIRK: So it is before characters at the end that text is shaped without, such as a control or a space of no width. Observed on macOS 27.0.1
+        // with seven texts; `InvisibleTests` pins it.
+        let isPastShown = places.shownEnd.map { index >= $0 && index < caretEnd } ?? false
+        if isPastGlyphs || isPastShown || index >= range.lowerBound && index < caretEnd && !hasGlyph() {
             return Caret(index: index, primary: 0, secondary: 0)
         }
         // As at the end of any line, the last one is as far from its letter as without kerning.
@@ -351,7 +357,7 @@ public struct Line: Sendable {
             // The characters after this one with no glyphs of their own are drawn by its ligature, but
             // for those that show nothing.
             var end = position + 1
-            while end < starts.count, lefts[end] == nil, !isIgnorable(range(end)) { end += 1 }
+            while end < starts.count, lefts[end] == nil, !isIgnorable(range(end)), !isLeftOut(starts[end], of: run.font.face) { end += 1 }
             // One with no glyph before it has no room: it is where the text before it ended.
             let edge = cells.last?.trailing ?? (run.isRightToLeft ? placed.x + run.width : placed.x)
             let left = lefts[position] ?? edge, right = rights[position] ?? edge
@@ -365,7 +371,7 @@ public struct Line: Sendable {
                 }
                 let offset = isFilled ? 0 : Double(run.isRightToLeft ? end - part - 1 : part - position) * width
                 let isLeftOut = lefts[part] == nil && part == position && !cells.isEmpty
-                    && TextShaper.scalar(at: starts[part], in: typesetter.text.units)?.isLeftOut(of: run.font.face) == true
+                    && isLeftOut(starts[part], of: run.font.face)
                 cells.append(Cell(range: range(part), left: left + offset, right: left + offset + width, isRightToLeft: run.isRightToLeft, isLeftOut: isLeftOut))
             }
             position = end
@@ -417,6 +423,11 @@ public struct Line: Sendable {
 
     private func isControl(_ index: Int) -> Bool {
         Unicode.Scalar(typesetter.text.units[index])?.isControl ?? false
+    }
+
+    /// Whether a character is one that text is shaped without, such as a control.
+    private func isLeftOut(_ index: Int, of face: FontFace) -> Bool {
+        TextShaper.scalar(at: index, in: typesetter.text.units)?.isLeftOut(of: face) ?? false
     }
 
     private func isIgnorable(_ range: Range<Int>) -> Bool {

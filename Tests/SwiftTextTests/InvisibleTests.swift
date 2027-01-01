@@ -118,6 +118,17 @@ import Testing
         #expect(Self.runs(Self.ours(text, face, [other])) == Self.runs(Self.theirs(text, font)), "\(text.unicodeScalars.map { String($0.value, radix: 16) })")
     }
 
+    /// A character before a selector of pictures is drawn in another font, though its own has it: in that of pictures if that has it, and
+    /// else in the first of the others. Before a selector of text it stays.
+    @Test(arguments: ["1\u{FE0F}", "#\u{FE0F}x", "\u{A9}\u{FE0F}", " \u{FE0F}", "a\u{FE0F}b", "\u{3A9}\u{FE0F}", "-\u{FE0F}", "\u{E9}\u{FE0F}", "1\u{FE0E}", "a\u{FE0E}b", "a\u{FE00}b"])
+    func beforeSelectors(_ text: String) throws {
+        guard let (font, face) = try Self.face("Helvetica"), let pictures = try Self.face("AppleColorEmoji")?.1, let other = try Self.face("LucidaGrande")?.1 else { return }
+        let ours = Self.runs(Self.ours(text, face, [pictures, other])), theirs = Self.runs(Self.theirs(text, font))
+        #expect(ours.map(\.ids) == theirs.map(\.ids) && ours.map(\.indexes) == theirs.map(\.indexes), "\(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)")
+        // Pictures are as large as whoever sets them says.
+        if text.unicodeScalars.first?.properties.isAlphabetic == true { #expect(ours == theirs, "\(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)") }
+    }
+
     /// One character that a font only has in two parts is another font's that has it, and a mark that no font has is by itself.
     @Test func charactersOfOtherFonts() throws {
         guard let (font, face) = try Self.face("Helvetica"), let (_, symbols) = try Self.face("AppleSymbols"), let (_, last) = try Self.face("LastResort") else { return }

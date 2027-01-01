@@ -12,6 +12,9 @@ struct KnownGlyphs: Sendable {
     var bounds: [UInt32: GlyphBounds?] = [:]
     /// How far glyphs move the pen, in units: those of 256 glyphs together, once one of them was asked for.
     var advances: [[Double]] = []
+    /// The part of a unit that each glyph's advance has besides a whole number of them, in a variable font; not a number
+    /// for one that wasn't asked for yet.
+    var remainders: [Double] = []
     /// The first character each glyph is for.
     var firstCharacters: [UInt32: UInt32]?
     /// How its glyphs are drawn in colors, if it was looked for.

@@ -105,15 +105,18 @@ struct AccentPlaces {
             var end = start + 1
             while end < glyphs.count, side(of: glyphs[end]) != nil { end += 1 }
             var first = start
+            let isAfterTab = end > first + 1 && units[glyphs[first].cluster] == 0x09
             if end > first + 1, Self.scalar(at: glyphs[first].cluster, in: units)?.isControl == true { first += 1 }
             let isLeading = side(of: glyphs[first]) != nil
-            if !isLeading || first > start || startsText { place(&glyphs, first: first, end: end, isLeading: isLeading) }
+            if !isLeading || first > start || startsText { place(&glyphs, first: first, end: end, isLeading: isLeading, isAfterTab: isAfterTab) }
             start = end
         }
     }
 
     /// Places the accents after one glyph.
-    private mutating func place(_ glyphs: inout [ShapedItem.Glyph], first: Int, end: Int, isLeading: Bool) {
+    ///
+    /// - Parameter isAfterTab: Whether the first of them is an accent right after a tab.
+    private mutating func place(_ glyphs: inout [ShapedItem.Glyph], first: Int, end: Int, isLeading: Bool, isAfterTab: Bool = false) {
         // They stay in the order they are written in, wherever they are.
         var pen: Float = 0, places: [(glyph: ShapedItem.Glyph, place: Float, kind: Kind)] = []
         for glyph in glyphs[first ..< end] {
@@ -129,9 +132,11 @@ struct AccentPlaces {
         }
         if isLeading {
             // One without a letter is a letter itself, moved to start where the text does.
-            let glyph = glyphs[first].glyph, isWide = kind(of: glyphs[first]) == .spacing || face.table("GPOS") == nil
+            // QUIRK: One right after a tab takes no room and starts where the tab ends, unless the font has it as a letter: what follows is
+            // where the tab ends. Observed on macOS 27.0.1 with one and two accents after a tab in eight fonts; `AccentTests` pins it.
+            let glyph = glyphs[first].glyph, isWide = kind(of: glyphs[first]) == .spacing || !isAfterTab && face.table("GPOS") == nil
             let advance = isWide ? face.horizontalAdvance(of: glyph) : 0
-            let left = advance == 0 ? min(face.bounds(of: glyph)?.left ?? 0, 0) : 0
+            let left = advance == 0 && !isAfterTab ? min(face.bounds(of: glyph)?.left ?? 0, 0) : 0
             (glyphs[first].xAdvance, glyphs[first].xOffset, glyphs[first].yOffset) = (Float(advance - left), Float(-left), 0)
         }
         // Where the font places one, it places them all.
@@ -143,6 +148,9 @@ struct AccentPlaces {
         var middle = isLeading ? advance / 2 : origin + advance / 2
         var box = face.bounds(of: letter.glyph)
         if isLeading, advance == 0, let box { middle = (box.left + box.right) / 2 }
+        // QUIRK: Those after the first one right after a tab are over the middle of what that one reaches from where the tab ends, not of what shows
+        // of it. Observed on macOS 27.0.1 with two accents after a tab in Helvetica and Menlo; `AccentTests` pins it.
+        if isLeading, isAfterTab, advance == 0, let box { middle = (min(box.left, 0) + max(box.right, 0)) / 2 }
         let next = end < glyphs.count ? face.bounds(of: glyphs[end].glyph) : nil
         /// Where the pen is, from the letter's place.
         pen = letter.xAdvance

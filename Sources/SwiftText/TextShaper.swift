@@ -187,6 +187,11 @@ public final class TextShaper: Sendable {
     /// The face a character is drawn in: the style's if it has it, else a fallback. If no font has
     /// all of it, as with a rare mark, the one that has its first scalar.
     func face(for character: Character, in style: TextStyle) -> FontFace {
+        let face = acrossFace(for: character, in: style), own = style.font.face
+        return face != own && VerticalText.isSet(by: style.features) ? fallback.upright(face, insteadOf: own) : face
+    }
+
+    private func acrossFace(for character: Character, in style: TextStyle) -> FontFace {
         let own = style.font.face, isCovered = own.covers(character)
         guard let base = character.unicodeScalars.first, character.unicodeScalars.count > 1 else {
             // QUIRK: A letter with a mark that is one character is drawn in a font that has it, rather than in two parts in its own. Observed on
@@ -205,7 +210,7 @@ public final class TextShaper: Sendable {
     /// fallback says when that changes, so that a text new to the shaper costs a lookup for each such character.
     func face(for scalar: Unicode.Scalar, in style: TextStyle) -> FontFace {
         guard let changes = fallback.changeCount else { return face(for: Character(scalar), in: style) }
-        let request = FaceRequest(scalar: scalar, face: style.font.face, language: style.language)
+        let request = FaceRequest(scalar: scalar, face: style.font.face, language: style.language, isVertical: VerticalText.isSet(by: style.features))
         let known = faces.withLock { kept -> FontFace? in
             if kept.changes != changes { kept = (changes, [:]) }
             return kept.found[request]
@@ -226,6 +231,7 @@ public final class TextShaper: Sendable {
         let scalar: Unicode.Scalar
         let face: FontFace
         let language: String?
+        let isVertical: Bool
     }
 
     /// How many characters' faces to keep.

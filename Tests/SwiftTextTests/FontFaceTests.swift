@@ -94,6 +94,32 @@ import CoreText
         }
     }
 
+    /// A font whose glyphs go further down for smaller text, by its VVAR table, which has no map of their tops.
+    @Test(arguments: [[:], ["opsz": 19], ["opsz": 19.25], ["opsz": 19.5, "wght": 725], ["opsz": 19.75], ["opsz": 19.9], ["wght": 725], ["wght": 300, "opsz": 19]] as [[String: Double]])
+    func variedVerticalPlacesAsCoreText(_ variations: [String: Double]) throws {
+        let path = "/System/Library/Fonts/CJKSymbolsFallback.ttc"
+        // Other systems may have another font there.
+        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27, let file = FontFile(path: path) else { return }
+        let face = try FontFace(file: file, path: path, variations: variations)
+        let name = try #require(face.tables.postScriptName), units = Double(face.unitsPerEm)
+        let all = try #require(CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL) as? [CTFontDescriptor])
+        let plain = try #require(all.first { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String == name })
+        let places = Dictionary(uniqueKeysWithValues: variations.map { (FontFile.tag($0.key), $0.value) })
+        let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(plain, [kCTFontVariationAttribute: places] as CFDictionary), units, nil)
+        #expect((CTFontCopyVariation(font) as? [UInt32: Double] ?? [:]) == places)
+        for letter in "あぁアー、。「〒".unicodeScalars {
+            guard let glyph = face.glyph(for: letter) else { continue }
+            var id = CGGlyph(glyph), advance = CGSize.zero, moved = CGSize.zero
+            CTFontGetAdvancesForGlyphs(font, .vertical, &id, &advance, 1)
+            CTFontGetVerticalTranslationsForGlyphs(font, &id, &moved, 1)
+            let place = face.verticalPlace(of: glyph)
+            // The system's own fonts have tracking for the size in what the font says of an advance, which a line leaves out.
+            // The points that say where a glyph's top is are rounded as they are moved, so it may be a unit or two off.
+            #expect(abs(place.advance + face.tables.tracking(at: units) - advance.width) < 0.01 && abs(place.origin.x - moved.width) < 0.01 && abs(place.origin.y - moved.height) < 2,
+                    "\(variations) \(letter) \(place) \(advance) \(moved)")
+        }
+    }
+
     /// Skia's kern table has changes for bolder, lighter, wider and narrower letters.
     @Test(arguments: [(0.4799, 1), (0.74, 0.81), (1.2, 1.3), (1.55, 1), (2.5, 0.95), (3.1999, 1.3)] as [(Double, Double)])
     func variedKerning(weight: Double, width: Double) throws {

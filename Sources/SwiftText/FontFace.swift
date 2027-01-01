@@ -205,6 +205,12 @@ public final class FontFace: Sendable {
 
     /// The part of a unit that a glyph's advance has besides what HarfBuzz gives, which is rounded.
     func advanceRemainder(of glyph: UInt32) -> Double {
+        guard changes != nil else { return 0 }
+        return known.withLock { advanceRemainder(of: glyph, in: &$0) }
+    }
+
+    /// The same, for one that holds what is known of the glyphs already and so can't wait for it.
+    func advanceRemainder(of glyph: UInt32, in known: inout KnownGlyphs) -> Double {
         guard let changes else { return 0 }
         func remainder() -> Double {
             let change = changes.change(of: glyph)
@@ -212,18 +218,21 @@ public final class FontFace: Sendable {
         }
         // Found once for each glyph: text is shaped again and again, and the tables of a variable font take work to read.
         guard glyph < tables.glyphCount else { return remainder() }
-        return known.withLock { known in
-            if known.remainders.isEmpty { known.remainders = [Double](repeating: .nan, count: tables.glyphCount) }
-            let kept = known.remainders[Int(glyph)]
-            if !kept.isNaN { return kept }
-            let found = remainder()
-            known.remainders[Int(glyph)] = found
-            return found
-        }
+        if known.remainders.isEmpty { known.remainders = [Double](repeating: .nan, count: tables.glyphCount) }
+        let kept = known.remainders[Int(glyph)]
+        if !kept.isNaN { return kept }
+        let found = remainder()
+        known.remainders[Int(glyph)] = found
+        return found
     }
 
     /// A glyph's advance in font units, before kerning or other adjustments.
     func horizontalAdvance(of glyph: UInt32) -> Double { Double(harfBuzz.horizontalAdvance(of: glyph)) + advanceRemainder(of: glyph) }
+
+    /// The same, for one that holds what is known of the glyphs already.
+    func horizontalAdvance(of glyph: UInt32, in known: inout KnownGlyphs) -> Double {
+        Double(harfBuzz.horizontalAdvance(of: glyph)) + advanceRemainder(of: glyph, in: &known)
+    }
 
     /// A glyph's outline in font units, y up, or `nil` for a glyph that has none, such as an image.
     func outline(of glyph: UInt32) -> FreeTypeSwift.GlyphOutline? {

@@ -20,6 +20,8 @@ public final class FontFace: Sendable {
     let shaping: HarfBuzzFont
     /// What its place on its axes adds to advances, where Core Text has parts of units.
     private let changes: VariedAdvances?
+    /// What its place on its axes adds to the advances and places of glyphs in vertical text.
+    let verticalChanges: VariedAdvances?
 
     private let freeType: FreeTypeFace
 
@@ -151,6 +153,7 @@ public final class FontFace: Sendable {
         // Core Text keeps the parts of units that an HVAR table gives, and rounds the advances of variable fonts without one
         // (observed on macOS 27.0.1).
         changes = tables.variations.isEmpty ? nil : VariedAdvances(tables)
+        verticalChanges = tables.variations.isEmpty ? nil : VariedAdvances(tables, isVertical: true)
         // HarfBuzz leaves out what a kern table changes along the axes, so it gets one for this place.
         var shaped: HarfBuzzFace?
         if let kerning = tables.variedKerning {
@@ -237,6 +240,12 @@ public final class FontFace: Sendable {
     /// A glyph's outline in font units, y up, or `nil` for a glyph that has none, such as an image.
     func outline(of glyph: UInt32) -> FreeTypeSwift.GlyphOutline? {
         Self.outline(of: glyph, in: freeType)
+    }
+
+    /// How far above its box a glyph's place in vertical text is where the face is on its axes, in units: as far
+    /// as the points that its outline has for it are moved.
+    func variedTop(of glyph: UInt32) -> Double? {
+        (try? freeType.glyph(at: glyph, flags: [.noScale, .noHinting]))?.metrics.verticalBearingY
     }
 
     private static func outline(of glyph: UInt32, in freeType: borrowing FreeTypeFace) -> FreeTypeSwift.GlyphOutline? {

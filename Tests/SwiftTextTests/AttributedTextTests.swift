@@ -124,6 +124,9 @@ import CoreText
         #expect(cut.width <= 80 && cut.range == line.range && cut.runs.last?.isToken == true && cut.truncated(width: 10) === cut)
         #expect(line.truncated(width: 1000) === line && line.truncated(width: 1, token: token) == nil)
         #expect(Self.isNear(line.justified(width: line.width + 10).width, line.width + 10))
+        // A line that was made wider is cut as the one it was made from.
+        let wider = try #require(line.justified(width: line.width + 10).truncated(width: 80, token: token))
+        #expect(wider.width == cut.width && wider.runs.map(\.range) == cut.runs.map(\.range))
     }
 
     @Test func mirroredLine() throws {

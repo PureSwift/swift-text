@@ -1,6 +1,7 @@
 #if Shaping
 private import CHarfBuzz
 import HarfBuzzSwift
+import SwiftTextFont
 
 /// The glyphs of part of a text in one font, script and direction.
 public struct GlyphRun: Hashable, Sendable {
@@ -568,6 +569,7 @@ public final class TextShaper: Sendable {
             }
         }
         if key.script == "Arab" || key.script == "Syrc" { separateLamAlef(&glyphs, of: key.units) }
+        if let kerning = key.face.classKerning, !key.isRightToLeft, !Self.isUnkerned(features, key) { Self.kern(&glyphs, by: kerning) }
         if !key.face.kernsByPlaces { joinKerning(&glyphs) }
         if !controls.isEmpty {
             let tracking = key.face.shapedTracking
@@ -649,8 +651,29 @@ public final class TextShaper: Sendable {
                                            xAdvance: glyph.xAdvance == 0 ? 0 : glyph.xAdvance + Float(key.face.advanceRemainder(of: glyph.glyph)),
                                            xOffset: glyph.xOffset, yOffset: glyph.yOffset, isUnsafeToBreak: glyph.isUnsafeToBreak))
         }
+        if let kerning = key.face.classKerning, !key.isRightToLeft, !Self.isUnkerned(features, key) { Self.kern(&glyphs, by: kerning) }
         if !key.face.kernsByPlaces { joinKerning(&glyphs) }
         return ShapedItem(glyphs: glyphs, overhang: 0)
+    }
+
+    /// Whether kerning is turned off for some of a text.
+    private static func isUnkerned(_ features: [FontFeature], _ key: ShapingCache.Key) -> Bool {
+        features.contains { $0.tag == "kern" && $0.value == 0 } || key.ranged.contains { $0.feature.tag == "kern" && $0.feature.value == 0 }
+    }
+
+    /// Gives pairs of glyphs the kerning that a `kerx` table has for their classes, in place of what HarfBuzz read there.
+    ///
+    /// QUIRK: Core Text reads the classes as the format says, so Helvetica Light's `Y` and `e` are closer by 92 units, which HarfBuzz
+    /// leaves as they are. Observed on macOS 27.0.1 in the advances of 27 characters in Helvetica Light; `KerningTests` pins it.
+    private static func kern(_ glyphs: inout [ShapedItem.Glyph], by kerning: ClassKerning) {
+        var left: Int?
+        for index in glyphs.indices where glyphs[index].xAdvance != 0 {
+            if let left {
+                let values = kerning.byClasses(left: Int(glyphs[left].glyph), right: Int(glyphs[index].glyph))
+                glyphs[left].xAdvance += Float(values.asBytes - values.asValues)
+            }
+            left = index
+        }
     }
 
     /// Has the first letter of each pair take all of its kerning, which HarfBuzz shares between the two for a `kern` table.

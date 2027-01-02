@@ -22,8 +22,22 @@ public final class TextLine: Sendable {
     /// The part of the text it was made of; that of a truncated line is its original's.
     public let range: Range<Int>
 
-    /// Its runs, from left to right.
-    public let runs: [TextRun]
+    /// Its runs, from left to right. They are made when they are first asked for, as a line that is only measured, or made narrower
+    /// again, has no use for them.
+    public var runs: [TextRun] {
+        if let known = Self.placesLock.withLock({ _ in knownRuns }) { return known }
+        let made = makeRuns()
+        return Self.placesLock.withLock { _ in
+            if knownRuns == nil { knownRuns = made }
+            return knownRuns ?? made
+        }
+    }
+
+    /// The range it was made for, which may go past where its last caret is.
+    private let asked: Range<Int>
+
+    /// The runs, once they were asked for. They are only used with ``placesLock``.
+    nonisolated(unsafe) private var knownRuns: [TextRun]?
 
     /// Where its carets are, once that was asked for. It is only used with ``placesLock``.
     nonisolated(unsafe) private var knownPlaces: Places?
@@ -40,6 +54,11 @@ public final class TextLine: Sendable {
         self.line = line
         self.token = token
         styled = metrics
+        asked = range
+    }
+
+    private func makeRuns() -> [TextRun] {
+        let range = asked
         var runs = Self.runs(of: line, text, token: token ?? text)
         // Spaces that were left out at the line's end are of none.
         let units = text.typesetter.text.units, end = runs.lazy.map(\.range.upperBound).max() ?? range.upperBound
@@ -53,7 +72,7 @@ public final class TextLine: Sendable {
             }
         }
         Self.setRubies(in: &runs, of: range, text)
-        self.runs = runs
+        return runs
     }
 
     private static func runs(of line: Line, _ text: AttributedText, token: AttributedText) -> [TextRun] {
@@ -135,15 +154,27 @@ public final class TextLine: Sendable {
     ///   - isMoved: Whether how far runs are above the baseline counts.
     ///   - isSpaced: Whether what fonts add to their ascent does.
     private func metrics(isMoved: Bool, isSpaced: Bool) -> LineMetrics {
-        var all = runs.reduce(into: LineMetrics()) { all, run in
-            let offset = isMoved ? run.baselineOffset : 0
-            all.cover(LineMetrics(ascent: run.metrics.ascent + (isSpaced ? run.addedAscent : 0) + offset,
-                                  descent: run.metrics.descent - offset, leading: run.metrics.leading))
+        // The most that any of its fonts asks for between lines; nil for a line of nothing.
+        var all = LineMetrics(), most: Double?
+        func cover(_ metrics: LineMetrics, added: Double, offset: Double) {
+            all.cover(LineMetrics(ascent: metrics.ascent + (isSpaced ? added : 0) + offset, descent: metrics.descent - offset, leading: metrics.leading))
+            most = max(most ?? metrics.leading, metrics.leading)
+        }
+        // A line of a text with the same attributes all through is measured without its runs, which it may never be asked for.
+        if text.pieces.count == 1, text.rubies.isEmpty, !line.runs.contains(where: \.isToken), Self.placesLock.withLock({ _ in knownRuns == nil }) {
+            let attributes = text.pieces[0].attributes, isBox = attributes.box != nil, goesByHeight = attributes.goesByHeight && !isBox
+            for placed in line.runs where !placed.run.glyphs.isEmpty {
+                let font = !isBox && placed.run.font.face != attributes.font.face ? placed.run.font : attributes.font
+                cover(isBox ? attributes.metrics : goesByHeight ? font.verticalMetrics : font.metrics, added: isBox || goesByHeight ? 0 : font.addedAscent,
+                      offset: isMoved ? attributes.baselineOffset : 0)
+            }
+        } else {
+            for run in runs { cover(run.metrics, added: run.addedAscent, offset: isMoved ? run.baselineOffset : 0) }
         }
         // QUIRK: A line whose fonts all ask for less than nothing between lines asks for the most of that, which is less than nothing too.
         // Observed on macOS 27.0.1 in the bounds of lines in Tamil Sangam MN and Myanmar Sangam MN, alone and with Helvetica;
         // `AttributedTextTests` pins it.
-        if let most = runs.map(\.metrics.leading).max(), most < 0 { all.leading = most }
+        if let most, most < 0 { all.leading = most }
         return all
     }
 

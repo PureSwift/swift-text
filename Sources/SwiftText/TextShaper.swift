@@ -159,6 +159,10 @@ public final class TextShaper: Sendable {
             finder.start(run.style)
             func finish() {
                 guard let face else { return }
+                // QUIRK: What has no letters, in another font than the letters around it, is not of their script: a space between
+                // Cyrillic words that another font draws is as narrow as that font makes it for Latin text. Observed on macOS 27.0.1 in
+                // the advances of spaces in Euphemia UCAS between words of four scripts; `ShaperTests` pins it.
+                if script != "Latn", script != ScriptItemizer.common, Self.hasNoLetters(text.units, start ..< index) { script = ScriptItemizer.common }
                 items.append(Item(range: start ..< index, style: run.style, face: face, script: script, level: level))
             }
             /// - Parameter known: The face it is drawn in, if that was found with the character it is a part of.
@@ -449,10 +453,21 @@ public final class TextShaper: Sendable {
                         script: item.script, level: item.level, glyphs: glyphs)
     }
 
+    /// Whether all of a part of a text is of characters that every script uses.
+    private static func hasNoLetters(_ units: [UInt16], _ range: Range<Int>) -> Bool {
+        var index = range.lowerBound
+        while index < range.upperBound {
+            guard let scalar = scalar(at: index, in: units) else { return false }
+            guard ScriptItemizer.scripts(of: scalar).isEmpty else { return false }
+            index += UTF16.width(scalar)
+        }
+        return true
+    }
+
     private static func shape(_ key: ShapingCache.Key) -> ShapedItem {
         // Text of the first characters without controls has none of what the rest is about.
         if !key.isRightToLeft, plainScripts.contains(key.script), isOfFirstLetters(key.units, key.range), !VerticalText.isSet(by: key.features) {
-            return plain(key, key.features, key.script == "Latn" ? latin : Script(key.script) ?? .common)
+            return plain(key, key.features, key.script == "Latn" || key.script == ScriptItemizer.common ? latin : Script(key.script) ?? .common)
         }
         // QUIRK: Tabs and line ends are drawn by the font's glyphs for them, or as spaces if it has none, and take no room but for kerning. Letters are
         // shaped as if other controls, and others that show nothing, weren't there. Observed on macOS 27.0.1 with each control between two letters in
@@ -481,7 +496,9 @@ public final class TextShaper: Sendable {
 
         // A font with a box for every character has none for what a mark is missing.
         let hasNoMarks = !plainScripts.contains(key.script) && key.face.hasEveryCharacter
-        let script = key.script == "Latn" ? latin : hasNoMarks ? .common : Script(key.script) ?? .common
+        // QUIRK: Text without letters is shaped as Latin text is, so a font that makes a space narrower between Latin letters makes it so
+        // there too. Observed on macOS 27.0.1 in the advances of spaces, digits and punctuation alone in Euphemia UCAS; `ShaperTests` pins it.
+        let script = key.script == "Latn" || key.script == ScriptItemizer.common ? latin : hasNoMarks ? .common : Script(key.script) ?? .common
         // Letters made to run the other way are shaped as they are drawn, which is what HarfBuzz does, or as they are
         // written, and then turned around.
         let isTurned = key.isRightToLeft && !isRightToLeft(script: key.script) && key.face.tables.kernsAsWritten

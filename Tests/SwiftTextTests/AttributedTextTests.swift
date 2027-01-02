@@ -286,6 +286,16 @@ import CoreText
         }
     }
 
+    /// Pieces with no text, at the start or after another, are as if they weren't given.
+    @Test func piecesWithNoText() {
+        let units = Array("AV To".utf16), plain = Self.attributes(), large = Self.attributes { $0.font = Font(face: Self.font.face, size: 30) }
+        let whole = AttributedText(utf16: units, pieces: [.init(end: 2, attributes: plain), .init(end: 5, attributes: large)], shaper: Fixtures.shaper)
+        let holed = AttributedText(utf16: units, pieces: [.init(end: 0, attributes: large), .init(end: 2, attributes: plain), .init(end: 2, attributes: large),
+                                                          .init(end: 1, attributes: large), .init(end: 5, attributes: large)], shaper: Fixtures.shaper)
+        #expect(holed.line().width == whole.line().width && holed.line().runs.count == whole.line().runs.count)
+        #expect(holed.line().runs.map { $0.glyphs.map(\.id) } == whole.line().runs.map { $0.glyphs.map(\.id) })
+    }
+
     /// A font's own tracking is after each character but an accent that is one by itself.
     @Test func noTrackingAfterLoneAccents() throws {
         let font = CTFontCreateWithName("Helvetica" as CFString, 20, nil)

@@ -108,7 +108,7 @@ style.box = Box(width: 40, ascent: 30, descent: 10)       // room in place of ea
 style.tag = 1                                             // your own number; each run is in one tag's text
 ```
 
-Missing characters go to the installed font FontConfig finds closest. `TextShaper(fallback:)` takes another choice, such as a `FallbackList` of faces.
+Missing characters go to the installed font FontConfig finds closest. `TextShaper(fallback:)` takes another choice, such as a `FallbackList` of faces, and a font's own `fallbacks` are looked in before either.
 
 ### Attributed text
 

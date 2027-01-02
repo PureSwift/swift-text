@@ -14,6 +14,8 @@ struct AccentPlaces {
     private let own: Set<UInt32>
     /// How far the last accent reaches past where the text ends.
     private(set) var overhang: Float = 0
+    /// Whether the accents that reach so far are right after a tab.
+    private(set) var isOverhangAfterTab = false
 
     /// The scripts whose accents are placed like this. Others have rules of their own.
     private static let scripts: Set<String> = ["Latn", "Grek", "Cyrl", "Armn", "Geor", "Copt", "Goth", "Cher", "Hebr", "Hani", "Hira", "Kana", "Hang", "Bopo", "Zyyy", "Zinh"]
@@ -246,6 +248,7 @@ struct AccentPlaces {
             }
         }
         overhang = end == glyphs.count && !places.dropFirst().contains(where: { $0.kind == .spacing }) ? max(0, Float(farthest) - pen) : 0
+        isOverhangAfterTab = isAfterTab && overhang > 0
     }
 
     /// Places the accents that a run begins with on the letter that the run before it ends with, which is another font's.

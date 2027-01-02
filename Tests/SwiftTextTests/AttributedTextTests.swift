@@ -367,14 +367,14 @@ import CoreText
         }
     }
 
-    /// The last caret is where the line ends in a font whose tracking the shaper adds, though its text has none, and before any kerning.
+    /// The last caret is where the line ends in a font whose tracking HarfBuzz adds, though its text has none, and before any kerning.
     @Test(arguments: [12.0, 20, 40])
     func caretsWithTrackingAsCoreText(_ size: Double) throws {
         let font = CTFontCreateWithName("PingFangSC-Medium" as CFString, size, nil)
         guard let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
               let face = (0 ..< 40).lazy.compactMap({ try? FontFace(path: url.path, index: $0) }).first(where: { $0.tables.postScriptName == "PingFangSC-Medium" }) else { return }
         for string in ["\u{6F22}\u{3001}\u{6F22}", "nin", "nin  "] {
-            for kerning in [nil, 0, 3] as [Double?] {
+            for kerning in [nil, 0, 3, -1, -30] as [Double?] {
                 var native = [kCTFontAttributeName: font] as [CFString: Any]
                 native[kCTKernAttributeName] = kerning
                 let theirs = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, native as CFDictionary))
@@ -389,7 +389,31 @@ import CoreText
         }
     }
 
-    /// A caret of vertical text is after all that its glyph goes down, in a font whose tracking the shaper adds to text that goes
+    /// Has all that Inter has no glyphs for in Inter, as far apart as it says.
+    private struct Spaced: FontFallback {
+        var tracking: Double
+        func face(for character: Character, insteadOf face: FontFace, language: String?) -> FontFace? { Fixtures.face(Fixtures.inter) }
+        func adjusted(_ font: Font) -> Font {
+            var font = font
+            font.tracking = tracking
+            return font
+        }
+    }
+
+    /// Dashes and quotes that another font draws have its tracking, which isn't known before that font is found.
+    @Test func standInsHaveTheirTracking() {
+        let font = Font(face: Fixtures.face(Fixtures.thai), size: 20)
+        func runs(_ string: String, _ tracking: Double) -> [TextRun] {
+            let text = AttributedText(string, attributes: AttributedText.Attributes(font: font), shaper: TextShaper(fallback: Spaced(tracking: tracking)))
+            return text.line(0 ..< text.count).runs
+        }
+        for (string, count) in [("\u{E01}\u{2014}\u{E01}", 1), ("\u{201C}\u{2026}\u{201D}", 3), ("\u{2014}a\u{2014}", 2), ("\u{E01}a", 0)] {
+            let widths = [0, 3].map { runs(string, $0).reduce(0) { $0 + $1.width } }
+            #expect(abs(widths[1] - widths[0] - 3 * Double(count)) < 0.001, "\(string): \(widths)")
+        }
+    }
+
+    /// A caret of vertical text is after all that its glyph goes down, in a font whose tracking HarfBuzz adds to text that goes
     /// across, and in one whose letters lie on their side.
     @Test(arguments: ["PingFangSC-Medium", "HiraginoSans-W3"], [12.0, 20])
     func verticalCaretsAsCoreText(_ name: String, _ size: Double) throws {

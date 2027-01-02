@@ -305,6 +305,10 @@ public final class Typesetter: Sendable {
                 // 55 and 70; `TabTests` pins it.
                 if width < 0, isRightToLeft, given == .left { width = stop.position - place }
                 width = max(0, width)
+                // QUIRK: Accents that end the text right after a tab end at the tab's stop, though the last of them reaches past where the pen
+                // is: the tab is narrower by that, even if that puts them before where it starts. Observed on macOS 27.0.1 with two accents
+                // after a tab in eight fonts at 10 and 100 points; `AccentTests` pins it.
+                if next == text.units.count, let last = runs.last, last.range.contains(tab) { width -= last.overhangAfterTab }
             }
             widths.append((tab, width))
             place += width

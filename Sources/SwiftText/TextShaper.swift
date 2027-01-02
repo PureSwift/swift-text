@@ -201,10 +201,18 @@ public final class TextShaper: Sendable {
     /// QUIRK: A letter that its font hasn't is drawn in the font found for it alone. Accents that this one hasn't are drawn in the font found
     /// for them alone, and so is the letter if that font has it; else the two are of two fonts, though a later font may have both. Observed
     /// on macOS 27.0.1 with ideographs, kana and Hangul before six accents in five fonts; `AccentTests` pins it.
+    ///
+    /// QUIRK: An ideograph, a kana or a Hangul syllable that its font has, before accents that the font hasn't, is drawn so too: in the font
+    /// found for it instead of its own. Observed on macOS 27.0.1 with three such letters before two accents in four fonts that have the
+    /// letters; `AccentTests` pins it.
     func facesApart(of character: Character, in style: TextStyle) -> (letter: FontFace, accents: FontFace)? {
         let scalars = character.unicodeScalars, own = style.font.face
-        guard let base = scalars.first, base.needsGlyph, own.glyph(for: base) == nil, !VerticalText.isSet(by: style.features) else { return nil }
+        guard let base = scalars.first, base.needsGlyph, !VerticalText.isSet(by: style.features) else { return nil }
         let marks = scalars.dropFirst()
+        if own.glyph(for: base) != nil {
+            let isWide = base.properties.isIdeographic || 0x3040 ... 0x30FF ~= base.value || 0xAC00 ... 0xD7A3 ~= base.value
+            guard isWide, marks.contains(where: { own.glyph(for: $0) == nil }) else { return nil }
+        }
         guard let mark = marks.first, marks.allSatisfy({ scalar in
             let category = scalar.properties.generalCategory
             return (category == .nonspacingMark || category == .enclosingMark) && !scalar.properties.isDefaultIgnorableCodePoint && !scalar.properties.isVariationSelector

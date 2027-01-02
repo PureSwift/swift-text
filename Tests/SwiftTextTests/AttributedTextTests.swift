@@ -135,6 +135,24 @@ import CoreText
         #expect(Self.isNear(frame.origins[0].y - frame.origins[1].y, 18 + 5 - 1.25))
     }
 
+    /// A line is measured the same before its runs are made as after.
+    @Test(arguments: ["one two", "a\u{5D0}b", "\u{65E5}\u{672C} ab", "", " ", "e\u{301}"])
+    func measuresWithoutRuns(string: String) {
+        let changes: [(inout Attributes) -> Void] = [{ _ in }, { $0.baselineOffset = 6 }, { $0.baselineOffset = -40 }, { $0.isVertical = true },
+                                                     { $0.hasVerticalAdvances = true }, { $0.box = Box(width: 12, ascent: 30, descent: 4) }, { $0.font.lineMetrics = LineMetrics(ascent: 90, descent: 9, leading: 2) },
+                                                     { $0.font.addedAscent = 3 }, { $0.tracking = 2 },
+                                                     { $0.font.lineMetrics = LineMetrics(ascent: 18, descent: 5, leading: -1.25) }]
+        for change in changes {
+            let line = Self.line(string, change), token = Self.line("\u{2026}", change)
+            let cut = string.isEmpty ? nil : line.truncated(width: line.width / 2, token: token)
+            for line in [line, cut].compactMap({ $0 }) {
+                let before = (line.metrics, line.spacedMetrics, line.bounds(), line.bounds(.withoutLeading))
+                #expect(!line.runs.isEmpty || line.width == 0)
+                #expect(before == (line.metrics, line.spacedMetrics, line.bounds(), line.bounds(.withoutLeading)), "\(string.debugDescription)")
+            }
+        }
+    }
+
     @Test func frames() throws {
         let text = AttributedText("one two three four", attributes: Self.attributes(), shaper: Fixtures.shaper)
         let width = Self.line("three four").width + 1, frame = text.frame(in: FrameShape(width: width, height: 200))

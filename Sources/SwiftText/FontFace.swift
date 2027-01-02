@@ -155,7 +155,6 @@ public final class FontFace: Sendable {
         // QUIRK: These are one run whatever their tables say. Observed on macOS 27.0.1; `AttributedTextTests` pins it.
         splitsScripts = !tables.treatsScriptsAlike && !["Arial", "Times New Roman", "Courier New"].contains(freeType.familyName)
         hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }
-        self.harfBuzz = harfBuzz
         // QUIRK: A face with a map of symbols and a Unicode map has only what the Unicode map gives the first characters, where HarfBuzz
         // gives them the symbols too. Observed on macOS 27.0.1 in the glyphs and the fonts of runs of Hoefler Text Ornaments, which other
         // fonts draw letters for; `FontFaceTests` pins it.
@@ -170,15 +169,18 @@ public final class FontFace: Sendable {
         changes = tables.variations.isEmpty ? nil : VariedAdvances(tables)
         verticalChanges = tables.variations.isEmpty ? nil : VariedAdvances(tables, isVertical: true)
         // HarfBuzz leaves out what a kern table changes along the axes, so it gets one for this place.
+        // It reads the advance of a glyph made of others otherwise than Core Text too, so the changes of those are as Core Text reads them.
         var shaped: HarfBuzzFace?
-        if let kerning = tables.variedKerning {
-            let kern = FontFile.tag("kern")
-            let bytes = FontFile.bytes(of: file.tags(face: index).compactMap { tag in
-                (tag == kern ? TableBytes(kerning) : file.table(tag, face: index)).map { (tag, $0) }
-            })
+        let composites = tables.variedComposites
+        var replaced = [FontFile.tag("kern"): tables.variedKerning, FontFile.tag("gvar"): composites].compactMapValues { $0.map(TableBytes.init) }
+        if !replaced.isEmpty {
+            let bytes = FontFile.bytes(of: file.tags(face: index).compactMap { tag in (replaced[tag] ?? file.table(tag, face: index)).map { (tag, $0) } })
             shaped = try bytes.map { try HarfBuzzFace(data: Data($0)) }
+            replaced = [:]
         }
-        shaping = changes != nil || shaped != nil ? try HarfBuzzFont(face: shaped ?? face, size: Float(face.unitsPerEm), variations: variations.mapValues { Float($0) }) : harfBuzz
+        let measuring = try composites != nil ? shaped.map { try HarfBuzzFont(face: $0, variations: variations.mapValues { Float($0) }) } : nil
+        self.harfBuzz = measuring ?? harfBuzz
+        shaping = changes != nil || shaped != nil ? try HarfBuzzFont(face: shaped ?? face, size: Float(face.unitsPerEm), variations: variations.mapValues { Float($0) }) : measuring ?? harfBuzz
         let shaping = shaping, firstGlyphs = firstGlyphs
         classKerning = tables.table("kerx").flatMap(ClassKerning.init).flatMap { Self.isMisread($0, by: shaping, firstGlyphs) ? $0 : nil }
         unitsPerEm = face.unitsPerEm

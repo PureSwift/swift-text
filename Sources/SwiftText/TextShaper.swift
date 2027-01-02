@@ -139,6 +139,13 @@ public final class TextShaper: Sendable {
         var number = 0
         var finder = finder ?? FaceFinder(self)
         finder.skipOwn()
+        // Where characters after the first of some are drawn as that one is.
+        let stretches = finder.stretches
+        var stretch = 0
+        func isAsBefore(_ index: Int, _ face: FontFace) -> Bool {
+            while stretch < stretches.count, stretches[stretch].range.upperBound <= index { stretch += 1 }
+            return stretch < stretches.count && stretches[stretch].range.lowerBound < index && stretches[stretch].face == face
+        }
         for run in text.runs {
             // Characters are found within a style, so one whose parts differ in style is split.
             var index = run.range.lowerBound
@@ -174,6 +181,8 @@ public final class TextShaper: Sendable {
                 let nextFace: FontFace, nextLevel = directions.levels[index]
                 if let known {
                     nextFace = known
+                } else if let face, isAsBefore(index, face) {
+                    nextFace = face
                 } else if scalar == nil, let (letter, accents) = facesApart(of: character(), in: run.style) {
                     let scalars = character().unicodeScalars, first = UTF16.width(scalars.first!)
                     add(range.lowerBound ..< range.lowerBound + first, scalars.first, { Character(scalars.first!) }, letter)
@@ -420,8 +429,12 @@ public final class TextShaper: Sendable {
     ///
     /// - Parameter stopsAtZero: Whether none takes less than no room then.
     static func add(_ kerning: Double, to glyphs: inout [Glyph], of units: [UInt16], in range: Range<Int>, stopsAtZero: Bool) {
-        let characters = characterNumbers(of: units, in: range)
-        func character(_ position: Int) -> Int { characters[glyphs[position].stringIndex - range.lowerBound] }
+        // Kana and ideographs are each a character.
+        let characters = units[range].allSatisfy { $0 >= 0x3001 && isAlone($0) } ? nil : characterNumbers(of: units, in: range)
+        func character(_ position: Int) -> Int {
+            let index = glyphs[position].stringIndex - range.lowerBound
+            return characters?[index] ?? index
+        }
         for position in glyphs.indices where units[glyphs[position].stringIndex] != 0x09 {
             guard position + 1 == glyphs.count || character(position) != character(position + 1) else { continue }
             let natural = glyphs[position].advance, advance = stopsAtZero ? max(0, natural + kerning) : natural + kerning
@@ -432,6 +445,8 @@ public final class TextShaper: Sendable {
 
     /// The number of the user-perceived character that each unit of a part of a text is in.
     static func characterNumbers(of units: [UInt16], in range: Range<Int>) -> [Int] {
+        // Each of these is one, but for a carriage return and line feed.
+        if units[range].allSatisfy({ $0 != 0x0D && isAlone($0) }) { return Array(0 ..< range.count) }
         var characters: [Int] = []
         characters.reserveCapacity(range.count)
         for (number, character) in String(decoding: units[range], as: UTF16.self).enumerated() {

@@ -200,6 +200,14 @@ public final class TextShaper: Sendable {
                   let face = fallback.face(for: character, insteadOf: own, language: style.language) else { return own }
             return !isCovered || face.glyph(for: scalar) != nil && !face.hasEveryCharacter ? face : own
         }
+        // QUIRK: A character before a selector of pictures is drawn in the font of pictures if that has it, though its own font has it
+        // too: a digit, a number sign, a space. Observed on macOS 27.0.1 with 17 texts in six fonts; `InvisibleTests` pins it.
+        if isCovered, character.unicodeScalars.last == "\u{FE0F}", !own.hasPictures, let face = fallback.face(for: character, insteadOf: own, language: style.language),
+           face.hasPictures, face.glyph(for: base) != nil { return face }
+        // QUIRK: Otherwise it is drawn in the first of the other fonts that has it, if its own has no glyph for the selector: a letter of
+        // Helvetica is Lucida Grande's. Observed there too.
+        if isCovered, character.unicodeScalars.last == "\u{FE0F}", !own.hasPictures, own.glyph(for: "\u{FE0F}") == nil,
+           let face = fallback.face(for: character, insteadOf: own, language: style.language), !face.hasEveryCharacter, face.glyph(for: base) != nil { return face }
         if isCovered { return own }
         if let face = fallback.face(for: character, insteadOf: own, language: style.language) { return face }
         if own.covers(Character(base)) { return own }

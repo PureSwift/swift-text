@@ -20,14 +20,21 @@ extension TextShaper {
         while start < items.count {
             var end = start + 1
             while end < items.count, Self.areOne(items[end - 1], items[end]) { end += 1 }
-            for (item, run) in shapeGroup(items[start ..< end], of: text) {
-                kept.append(item)
-                runs.append(run)
+            if end == start + 1 {
+                kept.append(items[start])
+                runs.append(shape(items[start], of: text, kerns: false))
+            } else {
+                for (item, run) in shapeGroup(items[start ..< end], of: text) {
+                    kept.append(item)
+                    runs.append(run)
+                }
             }
             start = end
         }
         Self.kern(&runs, of: text)
-        for index in runs.indices.dropFirst() where runs[index].font.face != runs[index - 1].font.face {
+        for index in runs.indices.dropFirst() where runs[index].font.face != runs[index - 1].font.face
+            // Nothing that starts with one of these starts with an accent.
+            && !(0x20 ..< 0x7F ~= text.units[runs[index].range.lowerBound] || Unicode.Scalar(text.units[runs[index].range.lowerBound]).map(isWideAlone) ?? false) {
             var (letters, marks) = (runs[index - 1], runs[index])
             AccentPlaces.place(&marks, after: &letters, units: text.units)
             (runs[index - 1], runs[index]) = (letters, marks)

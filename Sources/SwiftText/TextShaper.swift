@@ -209,12 +209,19 @@ public final class TextShaper: Sendable {
             let category = scalar.properties.generalCategory
             return (category == .nonspacingMark || category == .enclosingMark) && !scalar.properties.isDefaultIgnorableCodePoint && !scalar.properties.isVariationSelector
         }) else { return nil }
-        guard let letter = fallback.face(for: Character(base), insteadOf: own, language: style.language), !letter.hasEveryCharacter, !letter.hasPictures,
+        guard let letter = other(for: Character(base), in: style), !letter.hasEveryCharacter, !letter.hasPictures,
               !marks.allSatisfy({ letter.glyph(for: $0) != nil }) else { return nil }
         // A fallback that has none for an accent leaves it to the style's own font.
-        let accents = fallback.face(for: Character(mark), insteadOf: own, language: style.language) ?? own
+        let accents = other(for: Character(mark), in: style) ?? own
         guard accents != letter, !accents.hasEveryCharacter, marks.allSatisfy({ accents.glyph(for: $0) != nil }), accents.glyph(for: base) == nil else { return nil }
         return (letter, accents)
+    }
+
+    /// The face that a character the style's font hasn't is drawn in: the first of the font's own that has it, else what stands in for any font.
+    private func other(for character: Character, in style: TextStyle) -> FontFace? {
+        let font = style.font
+        if !font.fallbacks.isEmpty, let listed = font.fallbacks.first(where: { $0.covers(character) }) { return listed }
+        return fallback.face(for: character, insteadOf: font.face, language: style.language)
     }
 
     /// The face a character is drawn in: the style's if it has it, else a fallback. If no font has
@@ -230,27 +237,28 @@ public final class TextShaper: Sendable {
             // QUIRK: A letter with a mark that is one character is drawn in a font that has it, rather than in two parts in its own. Observed on
             // macOS 27.0.1 with each character in three fonts; `InvisibleTests` pins it.
             guard let scalar = character.unicodeScalars.first, scalar.needsGlyph, scalar != "\u{A0}" || !isCovered, own.glyph(for: scalar) == nil,
-                  let face = fallback.face(for: character, insteadOf: own, language: style.language) else { return own }
+                  let face = other(for: character, in: style) else { return own }
             return !isCovered || face.glyph(for: scalar) != nil && !face.hasEveryCharacter ? face : own
         }
         // QUIRK: A character before a selector of pictures is drawn in the font of pictures if that has it, though its own font has it
         // too: a digit, a number sign, a space. Observed on macOS 27.0.1 with 17 texts in six fonts; `InvisibleTests` pins it.
-        if isCovered, character.unicodeScalars.last == "\u{FE0F}", !own.hasPictures, let face = fallback.face(for: character, insteadOf: own, language: style.language),
+        if isCovered, character.unicodeScalars.last == "\u{FE0F}", !own.hasPictures, let face = other(for: character, in: style),
            face.hasPictures, face.glyph(for: base) != nil { return face }
         // QUIRK: Otherwise it is drawn in the first of the other fonts that has it, if its own has no glyph for the selector: a letter of
         // Helvetica is Lucida Grande's. Observed there too.
         if isCovered, character.unicodeScalars.last == "\u{FE0F}", !own.hasPictures, own.glyph(for: "\u{FE0F}") == nil,
-           let face = fallback.face(for: character, insteadOf: own, language: style.language), !face.hasEveryCharacter, face.glyph(for: base) != nil { return face }
+           let face = other(for: character, in: style), !face.hasEveryCharacter, face.glyph(for: base) != nil { return face }
         if isCovered { return own }
-        if let face = fallback.face(for: character, insteadOf: own, language: style.language) { return face }
+        if let face = other(for: character, in: style) { return face }
         if own.covers(Character(base)) { return own }
-        return fallback.face(for: Character(base), insteadOf: own, language: style.language) ?? own
+        return other(for: Character(base), in: style) ?? own
     }
 
     /// The face a character of one scalar is drawn in. Unlike ``face(for:in:)`` it keeps what it found, where the
     /// fallback says when that changes, so that a text new to the shaper costs a lookup for each such character.
     func face(for scalar: Unicode.Scalar, in style: TextStyle) -> FontFace {
-        guard let changes = fallback.changeCount else { return face(for: Character(scalar), in: style) }
+        // What a font with faces of its own gets is kept apart from what any font gets.
+        guard style.font.fallbacks.isEmpty, let changes = fallback.changeCount else { return face(for: Character(scalar), in: style) }
         let request = FaceRequest(scalar: scalar, face: style.font.face, language: style.language, isVertical: VerticalText.isSet(by: style.features))
         let known = faces.withLock { kept -> FontFace? in
             if kept.changes != changes { kept = (changes, [:]) }
@@ -297,7 +305,7 @@ public final class TextShaper: Sendable {
 
     /// The font that draws a character that another lacks; `nil` if there is none.
     func font(for character: Character, insteadOf font: Font, language: String?) -> Font? {
-        fallback.face(for: character, insteadOf: font.face, language: language).map { self.font($0, for: font) }
+        (font.fallbacks.first { $0.covers(character) } ?? fallback.face(for: character, insteadOf: font.face, language: language)).map { self.font($0, for: font) }
     }
 
     // MARK: Shaping

@@ -147,8 +147,10 @@ public final class TextShaper: Sendable {
                 finder.skipOwn()
                 while index < run.range.upperBound {
                     while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
-                    let (end, script) = number < scripts.count ? (min(scripts[number].range.upperBound, run.range.upperBound), scripts[number].script)
+                    var (end, script) = number < scripts.count ? (min(scripts[number].range.upperBound, run.range.upperBound), scripts[number].script)
                         : (run.range.upperBound, ScriptItemizer.common)
+                    // What has no letters is not of the script of letters in another style beside it, as below.
+                    if script != "Latn", script != ScriptItemizer.common, Self.hasNoLetters(text.units, index ..< end) { script = ScriptItemizer.common }
                     items.append(Item(range: index ..< end, style: run.style, face: run.style.font.face, script: script, level: 0))
                     index = end
                 }

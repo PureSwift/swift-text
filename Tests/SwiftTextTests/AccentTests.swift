@@ -124,6 +124,44 @@ import CoreText
         }
     }
 
+    /// Accents on a letter that another font than theirs draws: each is in the font found for it, and placed as in one font.
+    @Test(arguments: ["\u{D55C}\u{301}", "\u{AC00}\u{308}x", "a\u{D55C}\u{323}", "\u{D55C}\u{301}\u{323}", "\u{D55C}\u{323}\u{301}", "\u{D55C}\u{20DD}", "\u{D55C}\u{301}\u{D55C}", "\u{D55C}\u{302}\u{301}"])
+    func onLettersOfOtherFonts(text: String) throws {
+        struct Placed: Equatable, CustomStringConvertible {
+            var font: String, id: UInt32, index: Int, x: Int, y: Int
+            var description: String { "\(font) g\(id) i\(index) (\(Double(x) / 100), \(Double(y) / 100))" }
+        }
+        /// A font of the system with its face and its file, which tells it from the others here.
+        func face(_ name: String) -> (font: CTFont, face: FontFace, file: String)? {
+            let font = CTFontCreateWithName(name as CFString, 20, nil)
+            guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
+                  let face = (0 ..< 40).lazy.compactMap({ try? FontFace(path: url.path, index: $0) }).first(where: { $0.tables.postScriptName == name }) else { return nil }
+            return (font, face, url.lastPathComponent)
+        }
+        let names = ["LucidaGrande", "AppleSDGothicNeo-Regular", "HiraginoSans-W3"], others = names.compactMap(face)
+        guard let own = face("Helvetica"), others.count == names.count else { return }
+        let files = Dictionary((others + [own]).map { ($0.face, $0.file) }) { first, _ in first }
+        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: own.font] as CFDictionary))
+        let theirs = (CTLineGetGlyphRuns(line) as! [CTRun]).flatMap { run -> [Placed] in
+            let count = CTRunGetGlyphCount(run), all = CFRange(location: 0, length: 0)
+            var ids = [CGGlyph](repeating: 0, count: count), indexes = [CFIndex](repeating: 0, count: count), places = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, all, &ids)
+            CTRunGetStringIndices(run, all, &indexes)
+            CTRunGetPositions(run, all, &places)
+            let file = (CTFontCopyAttribute((CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont, kCTFontURLAttribute) as? URL)?.lastPathComponent ?? ""
+            return (0 ..< count).map { Placed(font: file, id: UInt32(ids[$0]), index: indexes[$0], x: Int((places[$0].x * 100).rounded()), y: Int((places[$0].y * 100).rounded())) }
+        }
+        // Which fonts Core Text takes depends on the languages of whoever runs this.
+        guard theirs.count > 1, theirs.allSatisfy({ files.values.contains($0.font) }) else { return }
+        let styled = StyledText(text, style: TextStyle(font: Font(face: own.face, size: 20)))
+        let ours = Typesetter(styled, shaper: TextShaper(fallback: FallbackList(others.map(\.face)))).line(styled.units.indices).runs.flatMap { placed in
+            zip(placed.run.glyphs, placed.run.positions).map {
+                Placed(font: files[placed.run.font.face] ?? "", id: $0.id, index: $0.stringIndex, x: Int(((placed.x + $1.x) * 100).rounded()), y: Int(($1.y * 100).rounded()))
+            }
+        }
+        #expect(ours == theirs, "\(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)")
+    }
+
     /// The signs for thousands and millions, which go around the letter's lower left corner.
     @Test(arguments: ["TimesNewRomanPSMT", "ArialMT", "CourierNewPSMT"], ["\u{430}", "\u{43C}", "\u{428}", "\u{456}", "A", "x"])
     func numeralSignsAsCoreText(name: String, letter: String) throws {

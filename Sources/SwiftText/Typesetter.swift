@@ -15,7 +15,7 @@ public final class Typesetter: Sendable {
 
     private let shaper: TextShaper
     private let directions: DirectionalText
-    private let items: [TextShaper.Item]
+    let items: [TextShaper.Item]
     private let runs: [GlyphRun]
 
     /// What may come before each unit, and at the end. They are found when first asked for, as text

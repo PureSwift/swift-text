@@ -46,6 +46,9 @@ public final class FontFace: Sendable {
     /// What the shaper adds to each advance, in font units: what the font has for 12 points, but not in one with Apple's own tables for shaping.
     let shapedTracking: Double
 
+    /// The kerning by classes that HarfBuzz reads otherwise than the font means it, if any.
+    let classKerning: ClassKerning?
+
     /// Whether the letters of each script are a run of their own.
     let splitsScripts: Bool
 
@@ -168,6 +171,8 @@ public final class FontFace: Sendable {
             shaped = try bytes.map { try HarfBuzzFace(data: Data($0)) }
         }
         shaping = changes != nil || shaped != nil ? try HarfBuzzFont(face: shaped ?? face, size: Float(face.unitsPerEm), variations: variations.mapValues { Float($0) }) : harfBuzz
+        let shaping = shaping, firstGlyphs = firstGlyphs
+        classKerning = tables.table("kerx").flatMap(ClassKerning.init).flatMap { Self.isMisread($0, by: shaping, firstGlyphs) ? $0 : nil }
         unitsPerEm = face.unitsPerEm
         ascent = freeType.designAscender
         descent = -freeType.designDescender
@@ -177,6 +182,24 @@ public final class FontFace: Sendable {
         familyName = freeType.familyName
         styleName = freeType.styleName
         self.freeType = freeType
+    }
+
+    /// Whether HarfBuzz reads a table's classes as numbers of values, where they are places in bytes: it then gives pairs the kerning of
+    /// others. It is tried with the first two printing characters whose kerning the two ways differ for.
+    private static func isMisread(_ kerning: ClassKerning, by font: HarfBuzzFont, _ glyphs: [UInt32]) -> Bool {
+        func advances(_ units: [UInt16]) -> Float {
+            font.shape(utf16: units, features: [], direction: .leftToRight, script: nil, language: Language("en"), clusters: .characters).glyphs.reduce(0) { $0 + $1.xAdvance }
+        }
+        for left in 0x21 ..< 0x7F where glyphs[left] != .max {
+            for right in 0x21 ..< 0x7F where glyphs[right] != .max {
+                let values = kerning.byClasses(left: Int(glyphs[left]), right: Int(glyphs[right]))
+                guard values.asBytes != values.asValues else { continue }
+                let found = advances([UInt16(left), UInt16(right)]) - advances([UInt16(left)]) - advances([UInt16(right)])
+                let pairs = kerning.byPairs(left: Int(glyphs[left]), right: Int(glyphs[right]))
+                return found == Float(pairs + values.asValues)
+            }
+        }
+        return false
     }
 
     /// The glyph the font has for a character, or `nil` if it has none.

@@ -153,6 +153,8 @@ public final class AttributedText: Sendable {
 
     /// Shapes a text for one of its lines: ruby at its ends has other room there.
     private init(_ units: [UInt16], pieces: [Piece], level: UInt8?, shaper: TextShaper, words: Typesetter.WordFinder?, line: Range<Int>) {
+        // Whether some part was taken to have no tracking before the fonts of its characters were found.
+        var supposesNone = false
         var rubies: [Int: RubiedPiece] = [:], runs: [StyleRun] = [], embeddings: [EmbeddedDirection] = []
         var kept = pieces, start = 0
         // Most texts have no piece that is empty, and are kept as they came.
@@ -185,7 +187,13 @@ public final class AttributedText: Sendable {
                 runs += Self.runs(of: glyph, range, attributes, style, units)
                 continue
             }
-            var own = Self.tracked(StyleRun(range: range, style: style), attributes, shaper, units, &finder)
+            let whole = StyleRun(range: range, style: style)
+            var own: [StyleRun]
+            if !attributes.hasRuby, Self.mayHaveNone(whole, attributes, units) {
+                (own, supposesNone) = ([whole], true)
+            } else {
+                own = Self.tracked(whole, attributes, shaper, units, &finder)
+            }
             if let ruby = attributes.ruby, attributes.hasRuby {
                 let characters = Array(String(decoding: units[range], as: UTF16.self))
                 let alone = StyledText(utf16: Array(units[range]), runs: own.map { run in
@@ -210,8 +218,23 @@ public final class AttributedText: Sendable {
         self.level = level
         self.shaper = shaper
         self.words = words
-        typesetter = Typesetter(StyledText(utf16: units, runs: runs), direction: kept.first?.attributes.paragraphDirection ?? .natural,
-                                level: level, embeddings: embeddings, shaper: shaper, words: words, finder: finder)
+        let direction = kept.first?.attributes.paragraphDirection ?? .natural
+        func typesetter(_ runs: [StyleRun], _ finder: FaceFinder?) -> Typesetter {
+            Typesetter(StyledText(utf16: units, runs: runs), direction: direction, level: level, embeddings: embeddings, shaper: shaper, words: words, finder: finder)
+        }
+        let first = typesetter(runs, finder)
+        guard supposesNone, first.items.contains(where: { item in
+            item.face != item.style.font.face && kept[item.style.tag].attributes.glyph == nil && shaper.font(item.face, for: item.style.font).tracking != 0
+        }) else {
+            self.typesetter = first
+            return
+        }
+        // Some have tracking after all.
+        self.typesetter = typesetter(runs.flatMap { run in
+            let attributes = kept[run.style.tag].attributes
+            guard attributes.glyph == nil, !attributes.hasRuby, Self.mayHaveNone(run, attributes, units) else { return [run] }
+            return Self.tracked(run, attributes, shaper, units, &finder)
+        }, nil)
     }
 
     // MARK: Styles
@@ -228,13 +251,26 @@ public final class AttributedText: Sendable {
         return runs
     }
 
+    /// Whether a run has no tracking unless one of the fonts that stand in for its own has: its own has none, and each of its characters is found
+    /// the same font by itself as in its text. What joins others, or may be a picture, isn't.
+    private static func mayHaveNone(_ run: StyleRun, _ attributes: Attributes, _ units: [UInt16]) -> Bool {
+        let font = attributes.font
+        guard run.style.box == nil, !attributes.goesByHeight, font.tracking == 0, !font.tracksFallbacks else { return false }
+        return units[run.range].allSatisfy { unit in
+            switch unit {
+            case ..<0x2000, 0x2010 ... 0x2027, 0x3000 ... 0x3029, 0x3041 ... 0x3096, 0x309B ... 0x30FF, 0x4E00 ... 0x9FFF, 0xAC00 ... 0xD7A3, 0xFF01 ... 0xFF9D: true
+            default: false
+            }
+        }
+    }
+
     /// A run with the tracking of the font that each character is drawn in added after it, which is all of it if
     /// there is none.
     private static func tracked(_ run: StyleRun, _ attributes: Attributes, _ shaper: TextShaper, _ units: [UInt16],
                                 _ finder: inout FaceFinder) -> [StyleRun] {
         guard run.style.box == nil else { return [run] }
         if attributes.goesByHeight { return vertical(run, shaper, units, isUpright: attributes.isVertical) }
-        let font = attributes.font, own = font.addedTracking
+        let font = attributes.font, own = font.tracking
         guard own != 0 || font.tracksFallbacks || units[run.range].contains(where: mayBePicture) else { return [run] }
         // Each of these is a character that shows, and its own font's.
         if font.face.hasFirst(units[run.range]), units[run.range].allSatisfy({ 0x20 ..< 0x7F ~= $0 || $0 >= 0xA0 && $0 != 0xAD }) {
@@ -265,7 +301,7 @@ public final class AttributedText: Sendable {
             if face == font.face { return font.face.covers(character()) ? own : 0 }
             guard font.tracksFallbacks || scalar.map({ $0.value >= 0x2000 }) ?? character().utf16.contains(where: mayBePicture) else { return 0 }
             if let other, other.face == face { return other.tracking }
-            let added = shaper.font(face, for: font).addedTracking
+            let added = shaper.font(face, for: font).tracking
             other = (face, added)
             return added
         }

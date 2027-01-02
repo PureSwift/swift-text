@@ -27,6 +27,12 @@ func isAlone(_ unit: UInt16) -> Bool {
     }
 }
 
+/// Whether a scalar is a kana, an ideograph or a mark between them that is always a character by itself: it shows, and is no accent.
+@inline(__always)
+func isWideAlone(_ scalar: Unicode.Scalar) -> Bool {
+    scalar.value >= 0x3001 && scalar.value <= 0x9FFF && isAlone(UInt16(truncatingIfNeeded: scalar.value))
+}
+
 /// Goes through the user-perceived characters of part of a text.
 ///
 /// Letters below U+0300, kana and ideographs next to one another are each a character, but for a carriage return and line

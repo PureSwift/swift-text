@@ -33,6 +33,12 @@ public struct Font: Hashable, Sendable {
     /// The faces to look in first, in order, for a character its own hasn't, before what stands in for any font is asked.
     public var fallbacks: [FontFace] = []
 
+    /// Fonts are mostly told apart by these, which are less work than all that they hold.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(face)
+        hasher.combine(size)
+    }
+
     public init(face: FontFace, size: Double, matrix: FontMatrix = .identity) {
         self.face = face
         self.size = size

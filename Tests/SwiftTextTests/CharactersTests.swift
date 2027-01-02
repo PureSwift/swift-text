@@ -36,5 +36,16 @@ import Testing
         forEachCharacter(in: Array("ae\u{301}\r\nb\u{301}".utf16), 1 ..< 4) { range, _, _ in ranges.append(range) }
         #expect(ranges == [1 ..< 3, 3 ..< 4])
     }
+
+    /// Kana, ideographs and the marks between them that are always characters by themselves show, and none is an accent.
+    @Test func wideCharactersShow() {
+        let wide = (0 ... 0x10FFFF).compactMap(Unicode.Scalar.init).filter(isWideAlone)
+        #expect(wide.count > 0x5200 && wide.first == "\u{3001}" && !wide.contains("\u{3099}") && !wide.contains("\u{302A}"))
+        for scalar in wide {
+            let category = scalar.properties.generalCategory
+            let isShown = ![.nonspacingMark, .enclosingMark, .control, .format, .lineSeparator, .paragraphSeparator].contains(category)
+            #expect(isShown && !scalar.properties.isDefaultIgnorableCodePoint && !scalar.isLeftOut(of: Fixtures.face(Fixtures.inter)), "\(scalar.value)")
+        }
+    }
 }
 #endif

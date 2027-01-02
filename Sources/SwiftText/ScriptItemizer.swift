@@ -99,6 +99,14 @@ enum ScriptItemizer {
                 candidates = scripts
                 return
             }
+            // Most are of one script.
+            if scripts.count == 1, candidates.count == 1 {
+                if scripts[0] != candidates[0] {
+                    finish(at: index)
+                    candidates = scripts
+                }
+                return
+            }
             let shared = candidates.filter(scripts.contains)
             if shared.isEmpty {
                 finish(at: index)

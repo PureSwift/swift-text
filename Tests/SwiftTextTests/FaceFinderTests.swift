@@ -41,5 +41,23 @@ import Testing
         // Tracking is in the style of the characters that have it, but isn't a change of the text's.
         #expect(faces("\u{628}1") { $0.kerning = 2 } == "AA")
     }
+
+    /// A text that is gone through once for its tracking and again for its parts has what it has where only the second is done.
+    @Test func stretchesAreFoundAgain() throws {
+        let pieces = ["日本語", "の", "文章を", "カタカナ", "。", "、", "abc ", "12", "한글", "\u{1F600}", "か\u{3099}", "漢\u{301}", "\u{AD}\u{301}", "〱", "々", "\u{20BB7}", "é", "\u{200D}", "ア\u{FE0F}"]
+        let shaper = TextShaper(), font = Font(face: Fixtures.face(Fixtures.inter), size: 20)
+        var number = 11
+        for _ in 0 ..< 400 {
+            var string = ""
+            for _ in 0 ..< 7 {
+                number = (number * 1103515245 + 12345) & 0x7FFF_FFFF
+                string += pieces[(number >> 16) % pieces.count]
+            }
+            let text = AttributedText(string, attributes: AttributedText.Attributes(font: font), shaper: shaper).typesetter
+            let again = Typesetter(text.text, shaper: shaper)
+            let all = text.text.units.indices
+            #expect(text.line(all).runs == again.line(all).runs, "\(string)")
+        }
+    }
 }
 #endif

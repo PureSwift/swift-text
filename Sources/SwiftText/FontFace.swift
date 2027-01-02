@@ -149,7 +149,15 @@ public final class FontFace: Sendable {
         splitsScripts = !tables.treatsScriptsAlike && !["Arial", "Times New Roman", "Courier New"].contains(freeType.familyName)
         hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }
         self.harfBuzz = harfBuzz
-        firstGlyphs = (0 ..< 0x300).map { harfBuzz.glyph(for: Unicode.Scalar($0)!) ?? .max }
+        // QUIRK: A face with a map of symbols and a Unicode map has only what the Unicode map gives the first characters, where HarfBuzz
+        // gives them the symbols too. Observed on macOS 27.0.1 in the glyphs and the fonts of runs of Hoefler Text Ornaments, which other
+        // fonts draw letters for; `FontFaceTests` pins it.
+        let letters = tables.table("cmap").flatMap(SymbolLetters.init)
+        firstGlyphs = (0 ..< 0x300).map { value in
+            let scalar = Unicode.Scalar(value)!
+            if let letters, value < 0x100, letters.glyph(for: scalar) == nil { return .max }
+            return harfBuzz.glyph(for: scalar) ?? .max
+        }
         // Core Text keeps the parts of units that an HVAR table gives, and rounds the advances of variable fonts without one
         // (observed on macOS 27.0.1).
         changes = tables.variations.isEmpty ? nil : VariedAdvances(tables)

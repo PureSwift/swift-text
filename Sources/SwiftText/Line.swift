@@ -440,8 +440,7 @@ public struct Line: Sendable {
             let startsCharacter = typesetter.startsCharacter
             if !(first + 1 ..< last + 1).clamped(to: range).contains(where: { startsCharacter[$0] }) { return 0 }
         }
-        // Some of it may only take back what the shaper added.
-        return glyph.addedRoom + run.font.shapedTracking * run.font.scale
+        return glyph.addedRoom
     }
 
     /// Whether a character of the text is one accent and nothing else.

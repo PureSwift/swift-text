@@ -43,6 +43,9 @@ public final class FontFace: Sendable {
     /// Whether it kerns with GPOS.
     let kernsByPlaces: Bool
 
+    /// What the shaper adds to each advance, in font units: what the font has for 12 points, but not in one with Apple's own tables for shaping.
+    let shapedTracking: Double
+
     /// Whether the letters of each script are a run of their own.
     let splitsScripts: Bool
 
@@ -145,6 +148,7 @@ public final class FontFace: Sendable {
         joinsAtHeights = tables.joinsAtHeights
         placesMarks = tables.placesMarks
         kernsByPlaces = tables.kernsByPlaces
+        shapedTracking = tables.table("morx") == nil ? tables.tracking(at: 12) : 0
         // QUIRK: These are one run whatever their tables say. Observed on macOS 27.0.1; `AttributedTextTests` pins it.
         splitsScripts = !tables.treatsScriptsAlike && !["Arial", "Times New Roman", "Courier New"].contains(freeType.familyName)
         hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }

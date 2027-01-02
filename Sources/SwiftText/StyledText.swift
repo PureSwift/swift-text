@@ -19,6 +19,11 @@ public struct StyledText: Hashable, Sendable {
     /// - Parameter runs: The styles of the text's parts, in order, which must cover it with no gaps.
     public init(utf16 units: [UInt16], runs: [StyleRun]) {
         self.units = units
+        // One style for all of a text is kept as it came.
+        if runs.count == 1, runs[0].range == units.indices, !units.isEmpty {
+            self.runs = runs
+            return
+        }
         self.runs = []
         var end = 0
         for run in runs where !run.range.isEmpty {

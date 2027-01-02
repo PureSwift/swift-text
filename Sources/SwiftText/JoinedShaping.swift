@@ -27,6 +27,11 @@ extension TextShaper {
             start = end
         }
         Self.kern(&runs, of: text)
+        for index in runs.indices.dropFirst() where runs[index].font.face != runs[index - 1].font.face {
+            var (letters, marks) = (runs[index - 1], runs[index])
+            AccentPlaces.place(&marks, after: &letters, units: text.units)
+            (runs[index - 1], runs[index]) = (letters, marks)
+        }
         return (kept, runs)
     }
 

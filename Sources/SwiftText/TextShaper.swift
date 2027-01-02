@@ -28,6 +28,9 @@ public struct GlyphRun: Hashable, Sendable {
     /// How much of its last glyph's advance is the font's kerning to the first of the run at its right.
     var kerningAtEnd = 0.0
 
+    /// How much of its last glyph's advance is what the text's last accents, right after a tab, reach past the end.
+    var overhangAfterTab = 0.0
+
     /// How far the font, or the style's box, goes above the baseline.
     public var ascent: Double { style.box?.ascent ?? font.ascent }
 
@@ -382,8 +385,11 @@ public final class TextShaper: Sendable {
         }
         // QUIRK: The text's last accent is in its width, where any other reaches over what follows. Observed on macOS 27.0.1 in the advances and
         // widths of lines; `AccentTests` pins it.
-        if shaped.overhang > 0, item.range.upperBound == text.units.count, let last = glyphs.indices.last { glyphs[last].advance += Double(shaped.overhang) * scale }
-        return GlyphRun(range: item.range, style: item.style, font: font, script: item.script, level: item.level, glyphs: glyphs)
+        let isAtEnd = shaped.overhang > 0 && item.range.upperBound == text.units.count
+        if isAtEnd, let last = glyphs.indices.last { glyphs[last].advance += Double(shaped.overhang) * scale }
+        var run = GlyphRun(range: item.range, style: item.style, font: font, script: item.script, level: item.level, glyphs: glyphs)
+        if isAtEnd, shaped.isOverhangAfterTab { run.overhangAfterTab = Double(shaped.overhang) * scale }
+        return run
     }
 
     /// Adds room at the right of each user-perceived character, but for tabs, which go to their stops.
@@ -451,7 +457,7 @@ public final class TextShaper: Sendable {
                 let room = glyphs.remove(at: index).xAdvance
                 if room < 0, index > 0 { glyphs[index - 1].xAdvance += room } else if room > 0, index < glyphs.count { glyphs[index].xAdvance += room }
             }
-            return ShapedItem(glyphs: glyphs, overhang: shaped.overhang)
+            return ShapedItem(glyphs: glyphs, overhang: shaped.overhang, isOverhangAfterTab: shaped.isOverhangAfterTab)
         }
         for index in controls where Unicode.Scalar(units[index]).flatMap(key.face.glyph) == nil { units[index] = 0x20 }
 
@@ -552,7 +558,7 @@ public final class TextShaper: Sendable {
                 glyphs[index].xAdvance -= Float(key.face.horizontalAdvance(of: glyphs[index].glyph) + tracking)
             }
         }
-        return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
+        return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0, isOverhangAfterTab: accents?.isOverhangAfterTab ?? false)
     }
 
     /// The character that keeps an accent from its letter and shows nothing.
@@ -727,6 +733,8 @@ struct ShapedItem: Sendable {
     let glyphs: [Glyph]
     /// How far the last accent reaches past the end, in a font that doesn't say where they go.
     var overhang: Float = 0
+    /// Whether those accents are right after a tab.
+    var isOverhangAfterTab = false
 }
 
 /// The items shaped lately. It holds two generations: when the new one is half the limit the old one

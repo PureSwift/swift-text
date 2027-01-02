@@ -92,6 +92,8 @@ public final class TextShaper: Sendable {
 
     private let fallback: any FontFallback
     private let cache: Locked<ShapingCache>
+    /// Whether anything that is shaped is kept.
+    private let keepsShapes: Bool
     /// The fonts that stand in for others, by what they were before ``fallback`` adjusted them.
     private let adjusted = Locked([Font: Font]())
     /// The faces that characters of one scalar are drawn in, as found while the fallback's change count was this.
@@ -99,10 +101,12 @@ public final class TextShaper: Sendable {
 
     /// - Parameters:
     ///   - fallback: Finds fonts for characters a text's own font lacks.
-    ///   - cacheLimit: About how many shaped parts of texts to keep.
+    ///   - cacheLimit: About how many shaped parts of texts to keep. With none, a text is shaped each time, which is less work for
+    ///     texts that don't come again, or that their owner keeps.
     public init(fallback: any FontFallback = SystemFontFallback.shared, cacheLimit: Int = 4096) {
         self.fallback = fallback
         cache = Locked(ShapingCache(limit: cacheLimit))
+        keepsShapes = cacheLimit > 0
     }
 
     /// Shapes a text. The runs are in the order of the text, not of a line, and together cover it.
@@ -303,6 +307,7 @@ public final class TextShaper: Sendable {
             ranged: ranged,
             context: context
         )
+        guard keepsShapes else { return Self.shape(key.alone) }
         let hash = key.hashValue
         // Shaped outside the lock: two threads may both shape a text new to them, to the same glyphs.
         if let known = cache.withLock({ $0[ShapingCache.HashedKey(key, hash)] }) { return known }

@@ -20,7 +20,8 @@ struct FaceFinder {
         (style.kerning, style.features, style.stopsAtZero) = (nil, style.features.filter { $0.tag == "vrt2" }, true)
         if style == self.style { return }
         used = []
-        if style.font.face != self.style?.font.face || style.language != self.style?.language || style.features != self.style?.features { others = [:] }
+        if style.font.face != self.style?.font.face || style.language != self.style?.language || style.features != self.style?.features
+            || style.font.fallbacks != self.style?.font.fallbacks { others = [:] }
         self.style = style
     }
 

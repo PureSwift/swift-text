@@ -30,6 +30,9 @@ public struct Font: Hashable, Sendable {
     /// How the font's glyphs are laid out if they are pictures that aren't as large as the text.
     public var pictures: PictureLayout?
 
+    /// The faces to look in first, in order, for a character its own hasn't, before what stands in for any font is asked.
+    public var fallbacks: [FontFace] = []
+
     public init(face: FontFace, size: Double, matrix: FontMatrix = .identity) {
         self.face = face
         self.size = size

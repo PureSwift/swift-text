@@ -247,7 +247,11 @@ public final class AttributedText: Sendable {
             if let scalar, scalar.isLeftOut(of: font.face) { return last }
             // QUIRK: An accent that is a character by itself, at the start of a text or after what isn't there, has none. Observed on macOS 27.0.1
             // in the widths of lines of three accents before a letter in the font of user interfaces; `AttributedTextTests` pins it.
-            if let scalar, scalar.properties.generalCategory == .nonspacingMark || scalar.properties.generalCategory == .enclosingMark { return 0 }
+            func isAccent(_ scalar: Unicode.Scalar) -> Bool {
+                scalar.value >= 0x300 && (scalar.properties.generalCategory == .nonspacingMark || scalar.properties.generalCategory == .enclosingMark)
+            }
+            // So have accents that are one together, with no letter.
+            if scalar.map(isAccent) ?? character().unicodeScalars.allSatisfy(isAccent) { return 0 }
             // A letter whose accents are another font's has the room of its own.
             let face = (scalar == nil ? shaper.facesApart(of: character(), in: run.style)?.letter : nil) ?? finder.face(for: scalar, character) ?? font.face
             guard scalar.map(shows) ?? character().unicodeScalars.contains(where: shows) else { return 0 }

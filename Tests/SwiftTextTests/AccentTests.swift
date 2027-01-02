@@ -180,7 +180,8 @@ import CoreText
     @Test(arguments: ["Helvetica", "Times-Roman", "Courier", "Menlo-Regular", "Georgia", "ArialMT", "HelveticaNeue"])
     func afterTabsAsCoreText(name: String) throws {
         try compare(["\t\u{301}", "a\t\u{301}", "a\t\u{301}b", "a\t\u{327}", "a\t\u{308}\u{301}b", "a\t\u{323}b\t\u{301}", "\t\u{301}\u{308}b",
-                     "a\t\u{301}\u{301}b", "a\t\u{301}\u{308} "], name, besides: ["\t"])
+                     "a\t\u{301}\u{301}b", "a\t\u{301}\u{308} ", "a\t\u{308}\u{301}", "\t\u{308}\u{301}", "a\t\u{301}\u{308}"], name,
+                besides: ["\t"])
     }
 
     /// Compares texts that a font has all the characters of with Core Text's.

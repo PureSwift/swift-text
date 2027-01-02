@@ -248,6 +248,71 @@ struct AccentPlaces {
         overhang = end == glyphs.count && !places.dropFirst().contains(where: { $0.kind == .spacing }) ? max(0, Float(farthest) - pen) : 0
     }
 
+    /// Places the accents that a run begins with on the letter that the run before it ends with, which is another font's.
+    ///
+    /// QUIRK: Core Text places them as it does those of one font, by the boxes of the letter and of each accent, and by the heights of the
+    /// letters of the accents' font. Observed on macOS 27.0.1 with ideographs and Hangul before six accents in five fonts; `AccentTests` pins it.
+    static func place(_ marks: inout GlyphRun, after letters: inout GlyphRun, units: [UInt16]) {
+        let face = marks.font.face, scale = marks.font.scale, other = letters.font
+        guard marks.level % 2 == 0, letters.level % 2 == 0, letters.range.upperBound == marks.range.lowerBound, face != other.face,
+              !VerticalText.isSet(by: marks.style.features), let last = letters.glyphs.indices.last, face.table("ankr") == nil, !face.hasEveryCharacter else { return }
+        func side(_ glyph: Glyph) -> Side? { scalar(at: glyph.stringIndex, in: units).flatMap(Side.init) }
+        func box(_ glyph: Glyph, _ font: Font) -> GlyphBounds? {
+            font.face.bounds(of: glyph.id).map { GlyphBounds(left: $0.left * font.scale, bottom: $0.bottom * font.scale, right: $0.right * font.scale, top: $0.top * font.scale) }
+        }
+        let letter = letters.glyphs[last]
+        guard side(letter) == nil, let own = box(letter, other) else { return }
+        let capHeight = face.tables.metrics.capHeight * scale, xHeight = face.tables.metrics.xHeight * scale, advance = letter.advance
+        // They stay in the order they are written in, wherever they are.
+        let count = marks.glyphs.prefix { side($0) != nil }.count
+        // The room after the character is after its letter, which has it too.
+        for index in 0 ..< count where marks.glyphs[index].addedRoom != 0 && letter.addedRoom != 0 {
+            marks.glyphs[index].advance -= marks.glyphs[index].addedRoom
+            marks.glyphs[index].addedRoom = 0
+        }
+        marks.glyphs[..<count].sort { $0.stringIndex < $1.stringIndex }
+        var all = own, origin = 0.0, middle = advance / 2, width = advance, moved = 0.0
+        /// Where each is, from the letter's place.
+        var places: [Point] = []
+        defer {
+            // The letter has the room of all of them, and they are before where it ends.
+            letters.glyphs[last].advance = width
+            // One that its font has as a letter takes no room here either.
+            for (index, place) in places.enumerated() { (marks.glyphs[index].advance, marks.glyphs[index].offset) = (0, Point(x: place.x - width, y: place.y)) }
+        }
+        for index in 0 ..< count {
+            let glyph = marks.glyphs[index]
+            guard let side = side(glyph), let mark = box(glyph, marks.font) else { return }
+            var x = middle - (mark.left + mark.right) / 2, y = 0.0
+            let gap = all.top >= capHeight ? capHeight / 8 : xHeight / 5
+            switch side {
+            case .around:
+                // The letter is in the middle of it, and starts later if it is narrower.
+                let shift = max(0, (mark.right - mark.left - own.left - own.right) / 2 - moved)
+                moved += shift
+                letters.glyphs[last].offset.x += shift
+                for before in places.indices { places[before].x += shift }
+                origin += shift
+                (x, y) = (origin + (own.left + own.right - mark.left - mark.right) / 2, (all.bottom + all.top - mark.bottom - mark.top) / 2)
+                // It has room for itself and what is empty at the letter's right.
+                width = max(width, x + mark.right + max(0, advance - own.right))
+                middle = origin + width / 2
+            case .over: y = (capHeight - mark.bottom - mark.top) / 2
+            case .above: y = all.top + gap - mark.bottom
+            case .below: y = all.bottom - gap - mark.top
+            case .attachedBelow: y = all.bottom - mark.top
+            case .voicing:
+                // Kana's marks start at the lower right corner of the letter's box, each of them.
+                places.append(Point(x: origin + own.right, y: own.bottom))
+                continue
+            // Those at a corner and over two letters have places of their own.
+            default: return
+            }
+            places.append(Point(x: x, y: y))
+            all = GlyphBounds(left: all.left, bottom: min(all.bottom, mark.bottom + y), right: all.right, top: max(all.top, mark.top + y))
+        }
+    }
+
     /// Leaves the marks that aren't placed, as Hebrew's points, where the pen is.
     func leaveOthers(_ glyphs: inout [ShapedItem.Glyph]) {
         guard !face.placesMarks else { return }

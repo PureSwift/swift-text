@@ -245,7 +245,8 @@ public final class AttributedText: Sendable {
         func tracking(_ scalar: Unicode.Scalar?, _ character: () -> Character) -> Double {
             // What isn't there doesn't end a run.
             if let scalar, scalar.isLeftOut(of: font.face) { return last }
-            let face = finder.face(for: scalar, character) ?? font.face
+            // A letter whose accents are another font's has the room of its own.
+            let face = (scalar == nil ? shaper.facesApart(of: character(), in: run.style)?.letter : nil) ?? finder.face(for: scalar, character) ?? font.face
             guard scalar.map(shows) ?? character().unicodeScalars.contains(where: shows) else { return 0 }
             if face == font.face { return font.face.covers(character()) ? own : 0 }
             guard font.tracksFallbacks || scalar.map({ $0.value >= 0x2000 }) ?? character().utf16.contains(where: mayBePicture) else { return 0 }

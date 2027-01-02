@@ -66,7 +66,7 @@ public struct Glyph: Hashable, Sendable {
     public internal(set) var advance: Double
 
     /// Where it is drawn from its place, as a mark is over its base.
-    public let offset: Point
+    public internal(set) var offset: Point
 
     /// Whether shaping the text on each side of a break here would give other glyphs or kerning.
     public let isUnsafeToBreak: Bool
@@ -157,11 +157,19 @@ public final class TextShaper: Sendable {
                 guard let face else { return }
                 items.append(Item(range: start ..< index, style: run.style, face: face, script: script, level: level))
             }
-            func add(_ range: Range<Int>, _ scalar: Unicode.Scalar?, _ character: () -> Character) {
+            /// - Parameter known: The face it is drawn in, if that was found with the character it is a part of.
+            func add(_ range: Range<Int>, _ scalar: Unicode.Scalar?, _ character: () -> Character, _ known: FontFace? = nil) {
                 while number < scripts.count, scripts[number].range.upperBound <= index { number += 1 }
                 var nextScript = number < scripts.count ? scripts[number].script : ScriptItemizer.common
                 let nextFace: FontFace, nextLevel = directions.levels[index]
-                if let scalar, let face, scalar.isLeftOut(of: run.style.font.face) {
+                if let known {
+                    nextFace = known
+                } else if scalar == nil, let (letter, accents) = facesApart(of: character(), in: run.style) {
+                    let scalars = character().unicodeScalars, first = UTF16.width(scalars.first!)
+                    add(range.lowerBound ..< range.lowerBound + first, scalars.first, { Character(scalars.first!) }, letter)
+                    add(range.lowerBound + first ..< range.upperBound, nil, { Character(String(scalars.dropFirst())) }, accents)
+                    return
+                } else if let scalar, let face, scalar.isLeftOut(of: run.style.font.face) {
                     // What isn't there is of what is before it.
                     (nextFace, nextScript) = (face, script)
                 } else {
@@ -182,10 +190,31 @@ public final class TextShaper: Sendable {
                 }
                 index = range.upperBound
             }
-            forEachCharacter(in: text.units, run.range, add)
+            forEachCharacter(in: text.units, run.range) { add($0, $1, $2) }
             finish()
         }
         return items
+    }
+
+    /// The faces of a letter and of the accents after it, where no one font is taken for both.
+    ///
+    /// QUIRK: A letter that its font hasn't is drawn in the font found for it alone. Accents that this one hasn't are drawn in the font found
+    /// for them alone, and so is the letter if that font has it; else the two are of two fonts, though a later font may have both. Observed
+    /// on macOS 27.0.1 with ideographs, kana and Hangul before six accents in five fonts; `AccentTests` pins it.
+    func facesApart(of character: Character, in style: TextStyle) -> (letter: FontFace, accents: FontFace)? {
+        let scalars = character.unicodeScalars, own = style.font.face
+        guard let base = scalars.first, base.needsGlyph, own.glyph(for: base) == nil, !VerticalText.isSet(by: style.features) else { return nil }
+        let marks = scalars.dropFirst()
+        guard let mark = marks.first, marks.allSatisfy({ scalar in
+            let category = scalar.properties.generalCategory
+            return (category == .nonspacingMark || category == .enclosingMark) && !scalar.properties.isDefaultIgnorableCodePoint && !scalar.properties.isVariationSelector
+        }) else { return nil }
+        guard let letter = fallback.face(for: Character(base), insteadOf: own, language: style.language), !letter.hasEveryCharacter, !letter.hasPictures,
+              !marks.allSatisfy({ letter.glyph(for: $0) != nil }) else { return nil }
+        // A fallback that has none for an accent leaves it to the style's own font.
+        let accents = fallback.face(for: Character(mark), insteadOf: own, language: style.language) ?? own
+        guard accents != letter, !accents.hasEveryCharacter, marks.allSatisfy({ accents.glyph(for: $0) != nil }), accents.glyph(for: base) == nil else { return nil }
+        return (letter, accents)
     }
 
     /// The face a character is drawn in: the style's if it has it, else a fallback. If no font has

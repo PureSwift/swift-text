@@ -218,7 +218,10 @@ public final class TextLine: Sendable {
     /// The caret before a character, or at the line's end, as a ``Line`` has it.
     public func caret(at index: Int) -> Line.Caret {
         // Adding none still makes a place of -0 one of 0.
-        let places = places, caret = line.caret(at: index, places.own), moved = places.offsets[caret.index] ?? 0
+        let places = places, caret = line.caret(at: index, places.own)
+        // Inside a character, with no caret after it, there is nothing that was moved.
+        let isInside = line.isInsideCharacter(caret.index) && caret.primary == 0 && caret.secondary == 0
+        let moved = isInside ? 0 : places.offsets[caret.index] ?? 0
         return Line.Caret(index: caret.index, primary: caret.primary + moved, secondary: caret.secondary + moved)
     }
 
@@ -273,17 +276,26 @@ public final class TextLine: Sendable {
             }
         }
         // A font's own tracking isn't kerning, though the line was given it as that: carets are after all of it.
-        let shown = runs.filter { !$0.isToken }.flatMap { run in
+        var placed: Set<Int> = []
+        var shown = runs.filter { !$0.isToken }.flatMap { run in
             run.glyphs.indices.map { place -> (glyph: TextRun.Glyph, left: Int, right: Int) in
                 // The carets at the glyph's sides are before a character and after it, which is before the next.
                 let own = run.glyphs[place].stringIndex, after = run.isRightToLeft ? place - 1 : place + 1
                 let next = run.glyphs.indices.contains(after) ? run.glyphs[after].stringIndex : run.range.upperBound
+                // Accents of a letter in the run before are placed on it.
+                if !run.isRightToLeft, line.isInsideCharacter(run.range.lowerBound), (run.range.lowerBound ... own).allSatisfy(line.isInsideCharacter) { placed.insert(own) }
                 return (run.glyphs[place], run.isRightToLeft ? next : own, run.isRightToLeft ? own : next)
             }
         }
+        // The tracking of such a letter is after the last of them.
+        for place in shown.indices.dropLast() where !placed.contains(shown[place].glyph.stringIndex) && placed.contains(shown[place + 1].glyph.stringIndex) {
+            let last = shown[(place + 1)...].prefix { placed.contains($0.glyph.stringIndex) }.endIndex - 1
+            (shown[last].glyph.tracking, shown[place].glyph.tracking) = (shown[place].glyph.tracking, 0)
+        }
         for (place, item) in shown.enumerated() where item.glyph.tracking != 0 {
             guard place + 1 < shown.count else {
-                offsets[item.right, default: 0] += item.glyph.tracking
+                // The line has half of it there after accents of another run.
+                offsets[item.right, default: 0] += placed.contains(item.glyph.stringIndex) ? item.glyph.tracking / 2 : item.glyph.tracking
                 continue
             }
             let next = shown[place + 1]

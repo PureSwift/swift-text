@@ -292,7 +292,11 @@ struct AccentPlaces {
             case .above: y = all.top + gap - mark.bottom
             case .below: y = all.bottom - gap - mark.top
             case .attachedBelow: y = all.bottom - mark.top
-            // Those at a corner, over two letters and of kana have places of their own.
+            case .voicing:
+                // Kana's marks start at the lower right corner of the letter's box, each of them.
+                places.append(Point(x: origin + own.right, y: own.bottom))
+                continue
+            // Those at a corner and over two letters have places of their own.
             default: return
             }
             places.append(Point(x: x, y: y))

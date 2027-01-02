@@ -414,13 +414,11 @@ public final class TextShaper: Sendable {
     func shape(_ item: Item, of text: StyledText, as shaped: ShapedItem, in context: Range<Int>) -> GlyphRun {
         let font = font(item.face, for: item.style.font)
         let scale = font.scale, slant = font.kerningSlant
-        // The shaper adds a font's tracking to advances too, which isn't kerning.
-        let tracking = slant == 0 ? 0 : font.shapedTracking
         var glyphs = shaped.glyphs.map { glyph in
             var advance = Double(glyph.xAdvance) * scale, x = Double(glyph.xOffset) * scale
             // Marks take no room, and aren't kerned.
             if slant != 0, glyph.xAdvance != 0 {
-                advance += (Double(glyph.xAdvance) - item.face.horizontalAdvance(of: glyph.glyph) - tracking) * slant
+                advance += (Double(glyph.xAdvance) - item.face.horizontalAdvance(of: glyph.glyph)) * slant
                 // A letter that is moved only along the line has a part of the kerning before it.
                 if glyph.yOffset == 0 { x += Double(glyph.xOffset) * slant }
             }
@@ -564,8 +562,12 @@ public final class TextShaper: Sendable {
         let direction: Direction = key.isRightToLeft && !isTurned ? .rightToLeft : .leftToRight, shaped = shape([], direction)
         // A morx table's forms for text that goes down aren't used in text across.
         let forms = isVertical && direction == .leftToRight && key.face.tables.table("morx") != nil ? shape([], .topToBottom).map(\.glyph.glyph) : []
+        let tracking = key.face.shapedTracking, characters = tracking == 0 ? [] : characterNumbers(of: key.units, in: key.range)
+        var isFirst = true
         var glyphs = zip(shaped, forms.count == shaped.count ? forms : shaped.map(\.glyph.glyph)).compactMap { shaped, form -> ShapedItem.Glyph? in
             let (cluster, glyph) = shaped
+            let added = tracking != 0 && isTracked(cluster, isFirst, characters, from: key.range.lowerBound) ? tracking : 0
+            isFirst = false
             // A character that shows nothing, such as a joiner, comes back as a space with no advance.
             // It is left out, as Core Text leaves it out, unless the font has a glyph for it.
             if glyph.xAdvance == 0, let scalar = scalar(at: cluster, in: key.units),
@@ -573,7 +575,7 @@ public final class TextShaper: Sendable {
                 return nil
             }
             if hasNoMarks { return ShapedItem.Glyph(glyph: form, cluster: cluster, xAdvance: Float(key.face.horizontalAdvance(of: form)), xOffset: 0, yOffset: 0, isUnsafeToBreak: false) }
-            let advance = form == glyph.glyph ? glyph.xAdvance + Float(key.face.advanceRemainder(of: form)) : Float(key.face.horizontalAdvance(of: form))
+            let advance = form == glyph.glyph ? glyph.xAdvance - added + Float(key.face.advanceRemainder(of: form)) : Float(key.face.horizontalAdvance(of: form))
             return ShapedItem.Glyph(glyph: form, cluster: cluster,
                              // A mark that takes no room still takes none.
                              xAdvance: glyph.xAdvance == 0 ? 0 : advance,
@@ -589,7 +591,7 @@ public final class TextShaper: Sendable {
                 var letter: Int?
                 for index in glyphs.indices {
                     if after.contains(glyphs[index].cluster), let letter, let other = others[glyphs[letter].cluster], let own = others[glyphs[index].cluster] {
-                        let advance = other.xAdvance + Float(key.face.advanceRemainder(of: glyphs[letter].glyph))
+                        let advance = other.xAdvance - tracking + Float(key.face.advanceRemainder(of: glyphs[letter].glyph))
                         // An accent that the font places stays where it is.
                         for accent in letter + 1 ..< index where glyphs[accent].xOffset != 0 { glyphs[accent].xOffset += glyphs[letter].xAdvance - advance }
                         glyphs[letter].xAdvance = advance
@@ -618,9 +620,8 @@ public final class TextShaper: Sendable {
         if let kerning = key.face.classKerning, !key.isRightToLeft, !Self.isUnkerned(features, key) { Self.kern(&glyphs, by: kerning) }
         if !key.face.kernsByPlaces { joinKerning(&glyphs) }
         if !controls.isEmpty {
-            let tracking = key.face.shapedTracking
             for index in glyphs.indices where controls.contains(glyphs[index].cluster) {
-                glyphs[index].xAdvance -= Float(key.face.horizontalAdvance(of: glyphs[index].glyph) + tracking)
+                glyphs[index].xAdvance -= Float(key.face.horizontalAdvance(of: glyphs[index].glyph))
             }
         }
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0, isOverhangAfterTab: accents?.isOverhangAfterTab ?? false)
@@ -675,6 +676,12 @@ public final class TextShaper: Sendable {
     private static let latin = Script("Latn") ?? .common
     private static let noLanguage = Language("und")
 
+    /// Whether HarfBuzz has added a font's tracking to a glyph: to the first, and to all others but those of what follows a letter in its character.
+    private static func isTracked(_ cluster: Int, _ isFirst: Bool, _ characters: [Int], from start: Int) -> Bool {
+        let place = cluster - start
+        return isFirst || place == 0 || !characters.indices.contains(place) || characters[place] != characters[place - 1]
+    }
+
     /// The glyphs of text across that has no accents to place, controls or letters that go another way.
     private static func plain(_ key: ShapingCache.Key, _ features: [FontFeature], _ script: Script) -> ShapedItem {
         let omitted = VerticalText.omitted(from: features, isVertical: false, isDown: false)
@@ -691,10 +698,12 @@ public final class TextShaper: Sendable {
                                             language: key.language.map { Language($0) } ?? noLanguage, clusters: .characters).glyphs
         var glyphs: [ShapedItem.Glyph] = []
         glyphs.reserveCapacity(shaped.count)
+        let tracking = key.face.shapedTracking, characters = tracking == 0 ? [] : characterNumbers(of: key.units, in: key.range)
         for glyph in shaped {
             if glyph.xAdvance == 0, let scalar = scalar(at: glyph.cluster, in: key.units), scalar.isIgnorable, key.face.glyph(for: scalar) == nil { continue }
+            let added = tracking != 0 && isTracked(glyph.cluster, glyphs.isEmpty, characters, from: key.range.lowerBound) ? tracking : 0
             glyphs.append(ShapedItem.Glyph(glyph: glyph.glyph, cluster: glyph.cluster,
-                                           xAdvance: glyph.xAdvance == 0 ? 0 : glyph.xAdvance + Float(key.face.advanceRemainder(of: glyph.glyph)),
+                                           xAdvance: glyph.xAdvance == 0 ? 0 : glyph.xAdvance - added + Float(key.face.advanceRemainder(of: glyph.glyph)),
                                            xOffset: glyph.xOffset, yOffset: glyph.yOffset, isUnsafeToBreak: glyph.isUnsafeToBreak))
         }
         if let kerning = key.face.classKerning, !key.isRightToLeft, !Self.isUnkerned(features, key) { Self.kern(&glyphs, by: kerning) }

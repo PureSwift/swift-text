@@ -22,7 +22,9 @@ struct FaceFinder {
     mutating func start(_ style: TextStyle) {
         var style = style
         // Text set from top to bottom may have other fonts stand in.
-        (style.kerning, style.features, style.stopsAtZero) = (nil, style.features.filter { $0.tag == "vrt2" }, true)
+        if style.kerning != nil { style.kerning = nil }
+        if style.features.contains(where: { $0.tag != "vrt2" }) { style.features.removeAll { $0.tag != "vrt2" } }
+        if !style.stopsAtZero { style.stopsAtZero = true }
         if style == self.style { return }
         used = []
         if style.font.face != self.style?.font.face || style.language != self.style?.language || style.features != self.style?.features

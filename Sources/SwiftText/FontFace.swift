@@ -58,6 +58,9 @@ public final class FontFace: Sendable {
     /// What takes work to find out about the glyphs.
     let known = Locked(KnownGlyphs())
 
+    /// What its first letters look like before each other, once it is asked for; `nil` in a font whose texts aren't shaped as their pairs are.
+    let letterPairs = Locked<LetterPairs??>(nil)
+
     /// The size of the em square, which the metrics below are measured against.
     public let unitsPerEm: Int
 

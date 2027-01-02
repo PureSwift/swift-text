@@ -100,6 +100,15 @@ struct AccentPlaces {
     ///
     /// - Parameter startsText: Whether no letter is before the first glyph.
     mutating func place(_ glyphs: inout [ShapedItem.Glyph], startsText: Bool) {
+        // A joiner of graphemes keeps an accent from being one glyph with its letter, not from its place on it.
+        let joiners = glyphs.indices.filter { units[glyphs[$0].cluster] == 0x34F && glyphs[$0].xAdvance == 0 && $0 > 0 && $0 + 1 < glyphs.count && side(of: glyphs[$0 + 1]) != nil }
+        guard joiners.isEmpty else {
+            let kept = joiners.map { glyphs[$0] }
+            for index in joiners.reversed() { glyphs.remove(at: index) }
+            place(&glyphs, startsText: startsText)
+            for (index, glyph) in zip(joiners, kept) { glyphs.insert(glyph, at: index) }
+            return
+        }
         var start = 0
         while start < glyphs.count {
             var end = start + 1

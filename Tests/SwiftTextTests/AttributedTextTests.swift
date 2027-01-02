@@ -110,6 +110,31 @@ import CoreText
         #expect(try #require(wide.outline(of: glyph)?.bounds).width > plain.width * 1.9)
     }
 
+    /// Fonts that ask for less than nothing between lines: a line of them does too, its bounds don't, and a frame's lines are closer by
+    /// just that.
+    @Test func lessThanNothingBetweenLines() throws {
+        var close = Self.font, closer = Self.font
+        close.lineMetrics = LineMetrics(ascent: 18.2, descent: 5.3, leading: -1.25)
+        closer.lineMetrics = LineMetrics(ascent: 18.2, descent: 5.3, leading: -2.5)
+        let line = Self.line("one") { $0.font = close }
+        #expect(line.metrics.leading == -1.25)
+        let bounds = try #require(line.bounds())
+        #expect(bounds.bottom == -5.3 && bounds.top == 18.2)
+        // The most any of them asks for counts, and a font that asks for nothing makes that nothing.
+        let two = AttributedText(utf16: Array("one two".utf16), pieces: [.init(end: 4, attributes: Self.attributes { $0.font = close }),
+                                                                         .init(end: 7, attributes: Self.attributes { $0.font = closer })], shaper: Fixtures.shaper)
+        #expect(two.line().metrics.leading == -1.25)
+        let mixed = AttributedText(utf16: Array("one two".utf16), pieces: [.init(end: 4, attributes: Self.attributes { $0.font = close }),
+                                                                           .init(end: 7, attributes: Self.attributes())], shaper: Fixtures.shaper)
+        #expect(mixed.line().metrics.leading == Self.font.leading && Self.font.leading >= 0)
+
+        let text = AttributedText("one two three four", attributes: Self.attributes { $0.font = close }, shaper: Fixtures.shaper)
+        let frame = text.frame(in: FrameShape(width: Self.line("three four").width + 1, height: 200))
+        #expect(frame.lines.count == 2)
+        // The ascent and the descent are whole points, and what is between them is as it is.
+        #expect(Self.isNear(frame.origins[0].y - frame.origins[1].y, 18 + 5 - 1.25))
+    }
+
     @Test func frames() throws {
         let text = AttributedText("one two three four", attributes: Self.attributes(), shaper: Fixtures.shaper)
         let width = Self.line("three four").width + 1, frame = text.frame(in: FrameShape(width: width, height: 200))

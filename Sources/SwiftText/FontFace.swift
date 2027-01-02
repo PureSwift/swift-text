@@ -43,8 +43,9 @@ public final class FontFace: Sendable {
     /// Whether it kerns with GPOS.
     let kernsByPlaces: Bool
 
-    /// What the shaper adds to each advance, in font units: what the font has for 12 points, but not in one with Apple's own tables for shaping.
-    let shapedTracking: Double
+    /// What HarfBuzz, which isn't told the size, adds to the advance of each character, in font units: what the `trak` table of a font with a `STAT`
+    /// table has for 12 points. It is taken off again, as the tracking for the size is a font's ``Font/tracking``.
+    let shapedTracking: Float
 
     /// The kerning by classes that HarfBuzz reads otherwise than the font means it, if any.
     let classKerning: ClassKerning?
@@ -154,7 +155,7 @@ public final class FontFace: Sendable {
         joinsAtHeights = tables.joinsAtHeights
         placesMarks = tables.placesMarks
         kernsByPlaces = tables.kernsByPlaces
-        shapedTracking = tables.table("morx") == nil ? tables.tracking(at: 12) : 0
+        shapedTracking = tables.table("STAT") == nil ? 0 : Float(tables.tracking(at: 12))
         // QUIRK: These are one run whatever their tables say. Observed on macOS 27.0.1; `AttributedTextTests` pins it.
         splitsScripts = !tables.treatsScriptsAlike && !["Arial", "Times New Roman", "Courier New"].contains(freeType.familyName)
         hasPictures = ["sbix", "CBDT", "COLR"].contains { tables.table($0) != nil }

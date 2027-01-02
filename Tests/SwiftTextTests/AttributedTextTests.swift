@@ -297,7 +297,7 @@ import CoreText
             return Self.line(string) { $0.font = own }.width
         }
         // One for the letter, none for the accent before it.
-        for string in ["\u{301}b", "\u{323}b", "\u{20DD}b"] {
+        for string in ["\u{301}b", "\u{323}b", "\u{20DD}b", "\u{308}\u{301}b", "\t\u{308}\u{301}b"] {
             #expect(abs(width(string, 2) - width(string, 0) - 2) < 0.001, "\(string.unicodeScalars.map { String($0.value, radix: 16) }) \(width(string, 2) - width(string, 0))")
         }
         // The caret after it is where the letter starts, as without tracking.

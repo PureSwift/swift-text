@@ -218,7 +218,10 @@ public final class TextLine: Sendable {
     /// The caret before a character, or at the line's end, as a ``Line`` has it.
     public func caret(at index: Int) -> Line.Caret {
         // Adding none still makes a place of -0 one of 0.
-        let places = places, caret = line.caret(at: index, places.own), moved = places.offsets[caret.index] ?? 0
+        let places = places, caret = line.caret(at: index, places.own)
+        // Inside a character, with no caret after it, there is nothing that was moved.
+        let isInside = line.isInsideCharacter(caret.index) && caret.primary == 0 && caret.secondary == 0
+        let moved = isInside ? 0 : places.offsets[caret.index] ?? 0
         return Line.Caret(index: caret.index, primary: caret.primary + moved, secondary: caret.secondary + moved)
     }
 

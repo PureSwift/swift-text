@@ -265,9 +265,24 @@ public struct Line: Sendable {
     }
 
     /// Each run's cells, in the order of the text.
+    /// Whether a place in the text is after the start of a user-perceived character and before its end.
+    func isInsideCharacter(_ index: Int) -> Bool {
+        let starts = typesetter.startsCharacter
+        return starts.indices.contains(index) && !starts[index]
+    }
+
     private var cellsByRun: [[Cell]] {
         var all = runs.map(cells)
         if goesLeft { return all }
+        // Accents in another font than their letter's are of the letter's character, and have no caret before them.
+        let startsCharacter = typesetter.startsCharacter
+        for number in all.indices.dropFirst() where !runs[number].run.isRightToLeft && !runs[number - 1].run.isRightToLeft && !runs[number].isToken && !runs[number - 1].isToken {
+            guard let first = all[number].first, let last = all[number - 1].last, startsCharacter.indices.contains(first.range.lowerBound),
+                  !startsCharacter[first.range.lowerBound], first.left == first.right, last.range.upperBound == first.range.lowerBound,
+                  runs[number].run.font.face != runs[number - 1].run.font.face else { continue }
+            all[number - 1][all[number - 1].count - 1].range = last.range.lowerBound ..< first.range.upperBound
+            all[number].removeFirst()
+        }
         // Where the room added after a run's last character ends, a caret is in its middle, as it is
         // between characters of a run.
         for (number, placed) in runs.enumerated() where number + 1 < runs.count && !all[number].isEmpty {

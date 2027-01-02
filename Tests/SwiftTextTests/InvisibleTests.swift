@@ -78,14 +78,13 @@ import Testing
     }
 
     /// An accent after a character that shows nothing isn't put on the letter before that: the two are glyphs of their own, where Core
-    /// Text has them too. In Helvetica and the font of user interfaces the accent is elsewhere than Core Text's.
-    @Test(arguments: ["TimesNewRomanPSMT", "Georgia", "Helvetica"], ["a\u{AD}\u{301}b", "a\u{200B}\u{301}b", "a\u{2060}\u{301}b", "a\u{FEFF}\u{301}b", "a\u{AD}\u{323}b", "e\u{AD}\u{302}b",
+    /// Text has them too. The accent is on the letter before what isn't there. In Menlo, Core Text has one glyph for the two.
+    @Test(arguments: ["TimesNewRomanPSMT", "Georgia", "Helvetica", "HelveticaNeue"], ["a\u{AD}\u{301}b", "a\u{200B}\u{301}b", "a\u{2060}\u{301}b", "a\u{FEFF}\u{301}b", "a\u{AD}\u{323}b", "e\u{AD}\u{302}b",
                                                                    "a\u{AD}\u{301}\u{323}b", "ab\u{AD}\u{301}", "\u{AD}\u{301}b", "a\u{AD}b\u{301}"])
     func accentsAfter(_ name: String, _ text: String) throws {
         guard let (font, face) = try Self.face(name) else { return }
         let ours = Self.runs(Self.ours(text, face)), theirs = Self.runs(Self.theirs(text, font))
-        #expect(ours.map(\.ids) == theirs.map(\.ids) && ours.map(\.indexes) == theirs.map(\.indexes), "\(name) \(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)")
-        if name != "Helvetica" { #expect(ours == theirs, "\(name) \(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)") }
+        #expect(ours == theirs, "\(name) \(text.unicodeScalars.map { String($0.value, radix: 16) }): \(ours) \(theirs)")
     }
 
     /// Those of Hebrew letters, which one font has.

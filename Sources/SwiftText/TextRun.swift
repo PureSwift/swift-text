@@ -97,6 +97,14 @@ public struct TextRun: Sendable {
 
         let isToken = placed.isToken
         func unit(_ index: Int) -> UInt16 { units[index - (isToken ? run.range.lowerBound : 0)] }
+        /// Whether an accent is a character by itself: the text's first, or after one that isn't shown. It has no tracking.
+        func isLoneAccent(_ index: Int) -> Bool {
+            guard unit(index) >= 0x300, let category = Unicode.Scalar(unit(index))?.properties.generalCategory,
+                  category == .nonspacingMark || category == .enclosingMark else { return false }
+            let place = index - (isToken ? run.range.lowerBound : 0)
+            guard place > 0, let before = Unicode.Scalar(units[place - 1])?.properties.generalCategory else { return place == 0 }
+            return before == .control || before == .format || before == .lineSeparator || before == .paragraphSeparator
+        }
         var x = placed.x
         glyphs = run.glyphs.map { glyph in
             defer { x += glyph.advance }
@@ -111,7 +119,7 @@ public struct TextRun: Sendable {
         }
         // As it was shaped: none for what shows nothing.
         if !isBox, font.tracking != 0 {
-            for index in glyphs.indices where glyphs[index].advance != 0 && unit(glyphs[index].stringIndex) >= 0x20 {
+            for index in glyphs.indices where glyphs[index].advance != 0 && unit(glyphs[index].stringIndex) >= 0x20 && !isLoneAccent(glyphs[index].stringIndex) {
                 glyphs[index].tracking = font.tracking
             }
         }

@@ -135,11 +135,16 @@ public final class TextLine: Sendable {
     ///   - isMoved: Whether how far runs are above the baseline counts.
     ///   - isSpaced: Whether what fonts add to their ascent does.
     private func metrics(isMoved: Bool, isSpaced: Bool) -> LineMetrics {
-        runs.reduce(into: LineMetrics()) { all, run in
+        var all = runs.reduce(into: LineMetrics()) { all, run in
             let offset = isMoved ? run.baselineOffset : 0
             all.cover(LineMetrics(ascent: run.metrics.ascent + (isSpaced ? run.addedAscent : 0) + offset,
                                   descent: run.metrics.descent - offset, leading: run.metrics.leading))
         }
+        // QUIRK: A line whose fonts all ask for less than nothing between lines asks for the most of that, which is less than nothing too.
+        // Observed on macOS 27.0.1 in the bounds of lines in Tamil Sangam MN and Myanmar Sangam MN, alone and with Helvetica;
+        // `AttributedTextTests` pins it.
+        if let most = runs.map(\.metrics.leading).max(), most < 0 { all.leading = most }
+        return all
     }
 
     // MARK: Bounds
@@ -182,6 +187,9 @@ public final class TextLine: Sendable {
         var metrics = metrics(isMoved: false, isSpaced: below == 0)
         metrics.descent -= below
         if options.contains(.withoutLeading) { metrics.leading = 0 }
+        // QUIRK: Less than nothing between lines takes nothing from the bounds. Observed on macOS 27.0.1 in the bounds of lines in Tamil
+        // Sangam MN and Myanmar Sangam MN; `AttributedTextTests` pins it.
+        metrics.leading = max(0, metrics.leading)
 
         var left = isRightToLeft ? -line.hangingWidth : 0, right = left + width
         if options.contains(.optical) || options.contains(.hangingPunctuation) {

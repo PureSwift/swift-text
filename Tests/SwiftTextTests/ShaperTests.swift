@@ -3,6 +3,9 @@ import CFontConfig
 import Foundation
 import Testing
 @testable import SwiftText
+#if canImport(CoreText)
+import CoreText
+#endif
 
 @Suite struct ShaperTests {
 
@@ -182,5 +185,26 @@ import Testing
         #expect(SystemFontFallback.variations("wght=700,wdth=87.5") == ["wght": 700, "wdth": 87.5])
         #expect(SystemFontFallback.variations(nil).isEmpty && SystemFontFallback.variations("").isEmpty)
     }
+
+    #if canImport(CoreText)
+    /// Spaces, digits and punctuation without letters of their font beside them, as Core Text shapes them: as Latin text. Euphemia UCAS
+    /// makes a space narrower there than among its syllabics.
+    @Test(arguments: [" ", "  ", "1, 2", "\u{41F} \u{3B1}", "\u{41F} a", "a \u{3B1}", "\u{1401} \u{1402}", "\u{41F} \u{41F} \u{41F}", "a b"])
+    func textWithoutLettersAsCoreText(text: String) throws {
+        let path = "/System/Library/Fonts/Supplemental/EuphemiaCAS.ttc", other = "/System/Library/Fonts/Helvetica.ttc"
+        guard FileManager.default.fileExists(atPath: path), FileManager.default.fileExists(atPath: other) else { return }
+        let face = try FontFace(path: path, index: 0), helvetica = try FontFace(path: other, index: 0)
+        let font = CTFontCreateWithName("EuphemiaUCAS" as CFString, 100, nil)
+        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary))
+        let theirs = (CTLineGetGlyphRuns(line) as! [CTRun]).flatMap { run -> [Double] in
+            var advances = [CGSize](repeating: .zero, count: CTRunGetGlyphCount(run))
+            CTRunGetAdvances(run, CFRange(), &advances)
+            return advances.map { Double($0.width) }
+        }
+        let styled = StyledText(text, style: TextStyle(font: Font(face: face, size: 100)))
+        let ours = Typesetter(styled, shaper: TextShaper(fallback: FallbackList([helvetica]))).line(styled.units.indices).runs.flatMap { $0.run.glyphs.map(\.advance) }
+        #expect(ours.count == theirs.count && zip(ours, theirs).allSatisfy { abs($0 - $1) < 0.01 }, "\(text.debugDescription): \(ours) \(theirs)")
+    }
+    #endif
 }
 #endif

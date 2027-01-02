@@ -50,6 +50,29 @@ import Testing
 
     /// A fallback that says when its answers change is asked once for a character that comes in one text after another,
     /// and again after a change; one that doesn't say is asked for each text.
+    /// A font's own faces are looked in before what stands in for any font, and only for text in that font.
+    @Test func fontsHaveFallbacksOfTheirOwn() {
+        let hebrew = Fixtures.face(Fixtures.hebrew), arabic = Fixtures.face(Fixtures.arabic), thai = Fixtures.face(Fixtures.thai)
+        let shaper = TextShaper(fallback: FallbackList([thai, hebrew]))
+        let plain = Font(face: inter, size: 10)
+        var listed = plain
+        // Its first face hasn't the letter, its second has it, and the shaper's own list is never asked.
+        listed.fallbacks = [arabic, hebrew]
+        let units = Array("a\u{5D0}b\u{5D0}\u{E01}".utf16)
+        var text = StyledText(utf16: units, runs: [StyleRun(range: 0 ..< 2, style: TextStyle(font: listed)), StyleRun(range: 2 ..< 5, style: TextStyle(font: plain))])
+        #expect(shaper.shape(text).map(\.font.face) == [inter, hebrew, inter, hebrew, thai])
+        // A letter that none of its own has is what stands in for any font.
+        listed.fallbacks = [arabic]
+        text = StyledText(utf16: units, runs: [StyleRun(range: 0 ..< 2, style: TextStyle(font: plain)), StyleRun(range: 2 ..< 5, style: TextStyle(font: listed))])
+        #expect(shaper.shape(text).map(\.font.face) == [inter, hebrew, inter, hebrew, thai])
+        // The same face with other faces of its own is asked again.
+        let first = TextShaper(fallback: FallbackList([hebrew]))
+        listed.fallbacks = [thai]
+        let mixed = StyledText(utf16: Array("\u{E01}\u{E01}".utf16), runs: [StyleRun(range: 0 ..< 1, style: TextStyle(font: plain)), StyleRun(range: 1 ..< 2, style: TextStyle(font: listed))])
+        #expect(first.shape(mixed).map(\.font.face) == [inter, thai])
+        #expect(first.font(for: "\u{E01}", insteadOf: listed, language: nil)?.face == thai && first.font(for: "\u{E01}", insteadOf: plain, language: nil) == nil)
+    }
+
     @Test func fallbackAnswersAreKeptUntilTheyChange() {
         final class Counting: FontFallback {
             let asked = Locked(0), changes: Locked<Int?>

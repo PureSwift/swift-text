@@ -204,6 +204,7 @@ public final class AttributedText: Sendable {
             }
             if runs.isEmpty { runs = own } else { runs += own }
         }
+        if kept.count > 1 { finder.forgetStretches() }
         self.pieces = kept
         self.rubies = rubies
         self.level = level
@@ -248,17 +249,19 @@ public final class AttributedText: Sendable {
         /// - Parameter scalar: The only scalar of the character, if it has one.
         func tracking(_ scalar: Unicode.Scalar?, _ character: () -> Character) -> Double {
             // What isn't there doesn't end a run.
-            if let scalar, scalar.isLeftOut(of: font.face) { return last }
+            let isWide = scalar.map(isWideAlone) ?? false
+            if !isWide, let scalar, scalar.isLeftOut(of: font.face) { return last }
             // QUIRK: An accent that is a character by itself, at the start of a text or after what isn't there, has none. Observed on macOS 27.0.1
             // in the widths of lines of three accents before a letter in the font of user interfaces; `AttributedTextTests` pins it.
             func isAccent(_ scalar: Unicode.Scalar) -> Bool {
                 scalar.value >= 0x300 && (scalar.properties.generalCategory == .nonspacingMark || scalar.properties.generalCategory == .enclosingMark)
             }
             // So have accents that are one together, with no letter.
-            if scalar.map(isAccent) ?? character().unicodeScalars.allSatisfy(isAccent) { return 0 }
+            if !isWide, scalar.map(isAccent) ?? character().unicodeScalars.allSatisfy(isAccent) { return 0 }
             // A letter whose accents are another font's has the room of its own.
             let face = (scalar == nil ? shaper.facesApart(of: character(), in: run.style)?.letter : nil) ?? finder.face(for: scalar, character) ?? font.face
-            guard scalar.map(shows) ?? character().unicodeScalars.contains(where: shows) else { return 0 }
+            if isWide { finder.keep(face, at: end) }
+            guard isWide || scalar.map(shows) ?? character().unicodeScalars.contains(where: shows) else { return 0 }
             if face == font.face { return font.face.covers(character()) ? own : 0 }
             guard font.tracksFallbacks || scalar.map({ $0.value >= 0x2000 }) ?? character().utf16.contains(where: mayBePicture) else { return 0 }
             if let other, other.face == face { return other.tracking }

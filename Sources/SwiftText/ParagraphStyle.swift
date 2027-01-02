@@ -126,7 +126,9 @@ extension ParagraphStyle {
             changed.descent = descent
         }
 
-        var gap = rounded(metrics.leading) + lineSpacing
+        // QUIRK: Less than nothing between lines is taken as it is, where more is a whole number of points. Observed on macOS 27.0.1 in the
+        // origins of a frame's lines in Tamil Sangam MN and Myanmar Sangam MN, 11.77 and 16.56 points apart; `AttributedTextTests` pins it.
+        var gap = (metrics.leading < 0 ? metrics.leading : rounded(metrics.leading)) + lineSpacing
         if let minimumLineSpacing { gap = max(gap, minimumLineSpacing) }
         if let maximumLineSpacing { gap = min(gap, maximumLineSpacing) }
         return LineBox(ascent: ascent, descent: descent, gap: gap, metrics: changed)

@@ -155,6 +155,25 @@ import CoreText
         }
     }
 
+    /// Skia has no table of advances, and the advances of its glyphs made of others change by what the point at their right edge moves.
+    @Test(arguments: [(0.4799, 1), (0.74, 0.81), (1.2, 1.3), (1.55, 1), (2.5, 0.95), (3.1999, 1.3)] as [(Double, Double)])
+    func advancesOfVariedComposites(weight: Double, width: Double) throws {
+        let path = "/System/Library/Fonts/Supplemental/Skia.ttf"
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        let data = try #require(NSData(contentsOfFile: path)), start = try #require(CTFontManagerCreateFontDescriptorFromData(data))
+        let places = [FontFile.tag("wght"): weight, FontFile.tag("wdth"): width]
+        let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(start, [kCTFontVariationAttribute: places] as CFDictionary), 2048, nil)
+        let face = try FontFace(path: path, variations: ["wght": weight, "wdth": width]), own = Font(face: face, size: 2048)
+        #expect(face.tables.variedComposites != nil)
+        let glyphs = (0 ..< face.tables.glyphCount).map { CGGlyph($0) }
+        var advances = [CGSize](repeating: .zero, count: glyphs.count)
+        CTFontGetAdvancesForGlyphs(font, .horizontal, glyphs, &advances, glyphs.count)
+        // Halfway advances are rounded another way at some places, which is a unit.
+        let allowed = 1.01
+        let unlike = glyphs.filter { abs(own.advance(of: UInt32($0)) - advances[Int($0)].width) > allowed }
+        #expect(unlike.isEmpty, "\(unlike.prefix(8).map { ($0, own.advance(of: UInt32($0)), advances[Int($0)].width) })")
+    }
+
     @Test(arguments: files) func agreesWithCoreText(path: String) throws {
         let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL) as? [CTFontDescriptor] ?? []
         let file = try #require(FontFile(path: path))

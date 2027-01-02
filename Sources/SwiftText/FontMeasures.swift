@@ -56,15 +56,5 @@ extension Font {
         return GlyphBounds(left: -box.top - origin.y, bottom: box.left + origin.x,
                            right: -box.bottom - origin.y, top: box.right + origin.x)
     }
-
-    /// The tracking to add to text that was shaped.
-    var addedTracking: Double {
-        // The shaper, which isn't told the size, adds what a font has for 12 points, but not to those with
-        // Apple's own tables for shaping.
-        tracking - shapedTracking * scale
-    }
-
-    /// What the shaper adds to each advance, in font units.
-    var shapedTracking: Double { face.shapedTracking }
 }
 #endif

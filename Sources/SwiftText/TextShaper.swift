@@ -368,6 +368,11 @@ public final class TextShaper: Sendable {
     ///   - features: What to ask of the font for all of it.
     ///   - ranged: What to ask for parts of it.
     func shaped(_ item: Item, _ context: Range<Int>, of text: StyledText, features: [FontFeature], ranged: [RangedFeature] = []) -> ShapedItem {
+        let isPlain = features.isEmpty && ranged.isEmpty && item.level % 2 == 0 && item.style.language == nil && (item.script == "Latn" || item.script == ScriptItemizer.common)
+        if isPlain, let known = item.face.letterPairs.withLock({ pairs in
+            if pairs == nil { pairs = .some(LetterPairs(item.face)) }
+            return pairs??.shaped(text.units, item.range, from: context.lowerBound)
+        }) { return known }
         let key = ShapingCache.Key(
             face: item.face,
             units: text.units,
@@ -379,13 +384,19 @@ public final class TextShaper: Sendable {
             ranged: ranged,
             context: context
         )
-        guard keepsShapes else { return Self.shape(key.alone) }
+        /// The glyphs of a text that wasn't seen before, whose pairs of letters are kept for others.
+        func new(_ key: ShapingCache.Key) -> ShapedItem {
+            let shaped = Self.shape(key)
+            if isPlain { item.face.letterPairs.withLock { $0??.learn(shaped, text.units, item.range, from: context.lowerBound) } }
+            return shaped
+        }
+        guard keepsShapes else { return new(key.alone) }
         let hash = key.hashValue
         // Shaped outside the lock: two threads may both shape a text new to them, to the same glyphs.
         if let known = cache.withLock({ $0[ShapingCache.HashedKey(key, hash)] }) { return known }
         // Only what is new is kept, with its own copy of the part of the text it is in.
         let kept = key.alone
-        let shaped = Self.shape(kept)
+        let shaped = new(kept)
         cache.withLock { $0[ShapingCache.HashedKey(kept, hash)] = shaped }
         return shaped
     }
@@ -466,7 +477,8 @@ public final class TextShaper: Sendable {
         return true
     }
 
-    private static func shape(_ key: ShapingCache.Key) -> ShapedItem {
+    /// The glyphs of an item by themselves, whether or not it was shaped before.
+    static func shape(_ key: ShapingCache.Key) -> ShapedItem {
         // Text of the first characters without controls has none of what the rest is about.
         if !key.isRightToLeft, plainScripts.contains(key.script), isOfFirstLetters(key.units, key.range), !VerticalText.isSet(by: key.features) {
             return plain(key, key.features, key.script == "Latn" || key.script == ScriptItemizer.common ? latin : Script(key.script) ?? .common)

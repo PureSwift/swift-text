@@ -154,10 +154,14 @@ public final class AttributedText: Sendable {
     /// Shapes a text for one of its lines: ruby at its ends has other room there.
     private init(_ units: [UInt16], pieces: [Piece], level: UInt8?, shaper: TextShaper, words: Typesetter.WordFinder?, line: Range<Int>) {
         var rubies: [Int: RubiedPiece] = [:], runs: [StyleRun] = [], embeddings: [EmbeddedDirection] = []
-        var kept: [Piece] = [], start = 0
-        for piece in pieces where piece.end > start {
-            kept.append(piece)
-            start = piece.end
+        var kept = pieces, start = 0
+        // Most texts have no piece that is empty, and are kept as they came.
+        if pieces.contains(where: { piece in defer { start = max(start, piece.end) }; return piece.end <= start }) {
+            (kept, start) = ([], 0)
+            for piece in pieces where piece.end > start {
+                kept.append(piece)
+                start = piece.end
+            }
         }
         precondition(start == units.count, "The pieces must cover the text")
 
@@ -198,7 +202,7 @@ public final class AttributedText: Sendable {
                 }
                 rubies[number] = RubiedPiece(room: room, width: width, characters: characters.count)
             }
-            runs += own
+            if runs.isEmpty { runs = own } else { runs += own }
         }
         self.pieces = kept
         self.rubies = rubies

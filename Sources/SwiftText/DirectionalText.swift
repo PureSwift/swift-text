@@ -33,6 +33,11 @@ struct DirectionalText: Sendable {
     /// Each unit's level, before lines are broken. The units of a user-perceived character have one.
     let levels: [UInt8]
 
+    /// The levels of short texts that plainly run left to right, by how many units they have: each such text has the same ones.
+    private static let plainLevels = (0 ... 64).map { [UInt8](repeating: 0, count: $0) }
+    /// The paragraphs of a text that is one, from left to right.
+    private static let oneParagraph: [(start: Int, level: UInt8)] = [(0, 0)]
+
     /// Where each paragraph starts, and its own level.
     let paragraphs: [(start: Int, level: UInt8)]
 
@@ -41,8 +46,9 @@ struct DirectionalText: Sendable {
     ///   - embeddings: Parts that run ways of their own, in order, none in another.
     init(_ units: [UInt16], direction: WritingDirection, level forced: UInt8? = nil, embeddings: [EmbeddedDirection] = []) {
         if embeddings.isEmpty, forced == 0 || forced == nil && direction != .rightToLeft, units.allSatisfy(Self.isPlain) {
-            (classes, levels) = ([], [UInt8](repeating: 0, count: units.count))
-            var paragraphs: [(start: Int, level: UInt8)] = units.isEmpty ? [] : [(0, 0)]
+            classes = []
+            levels = units.count < Self.plainLevels.count ? Self.plainLevels[units.count] : [UInt8](repeating: 0, count: units.count)
+            var paragraphs = units.isEmpty ? [] : Self.oneParagraph
             for index in units.indices.dropLast() where units[index] < 0x20 || units[index] == 0x85 {
                 guard Unicode.Scalar(units[index]).map(BidiClass.init) == .B, units[index] != 0x0D || units[index + 1] != 0x0A else { continue }
                 paragraphs.append((index + 1, 0))

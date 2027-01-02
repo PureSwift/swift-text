@@ -300,6 +300,14 @@ import CoreText
         for string in ["\u{301}b", "\u{323}b", "\u{20DD}b"] {
             #expect(abs(width(string, 2) - width(string, 0) - 2) < 0.001, "\(string.unicodeScalars.map { String($0.value, radix: 16) }) \(width(string, 2) - width(string, 0))")
         }
+        // The caret after it is where the letter starts, as without tracking.
+        for string in ["\u{301}b", "\u{323}b"] {
+            var own = Font(face: face, size: 20)
+            own.tracking = 2
+            let tracked = Self.line(string) { $0.font = own }.caret(at: 1).primary
+            own.tracking = 0
+            #expect(abs(tracked - Self.line(string) { $0.font = own }.caret(at: 1).primary) < 0.001, "\(tracked)")
+        }
         // An accent on a letter is of its character, which has it once.
         for string in ["x\u{301}b", "ab", "a\u{301}b"] {
             #expect(abs(width(string, 2) - width(string, 0) - 4) < 0.001, "\(string.unicodeScalars.map { String($0.value, radix: 16) }) \(width(string, 2) - width(string, 0))")

@@ -67,6 +67,19 @@ import CoreText
                         "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Skia.ttf"]
         .filter(FileManager.default.fileExists)
 
+    /// Fonts of symbols: the first has a Unicode map, which has no letters, and the others have none, so their symbols stand for letters.
+    @Test(arguments: ["Hoefler Text Ornaments.ttf", "Webdings.ttf", "Wingdings.ttf", "Symbol.ttf", "ZapfDingbats.ttf"]
+        .map { "/System/Library/Fonts/Supplemental/" + $0 }.filter(FileManager.default.fileExists))
+    func firstCharactersOfSymbolFonts(path: String) throws {
+        let face = try FontFace(path: path), data = try #require(NSData(contentsOfFile: path))
+        let font = CTFontCreateWithFontDescriptor(try #require(CTFontManagerCreateFontDescriptorFromData(data)), 12, nil)
+        for value in 0x20 ..< 0x7F as Range<UInt16> {
+            var unit = value, glyph: CGGlyph = 0
+            CTFontGetGlyphsForCharacters(font, &unit, &glyph, 1)
+            #expect(face.glyph(for: Unicode.Scalar(value)!) ?? 0 == UInt32(glyph), "U+\(String(value, radix: 16)) of \(path)")
+        }
+    }
+
     /// Fonts whose advances have parts of units between their masters, and one whose are rounded.
     @Test(arguments: ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/NewYork.ttf", "/System/Library/Fonts/Supplemental/Skia.ttf"].filter(FileManager.default.fileExists))
     func variedAdvances(path: String) throws {

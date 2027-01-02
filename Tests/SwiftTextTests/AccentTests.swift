@@ -152,6 +152,37 @@ import CoreText
         #expect(ours == theirs)
     }
 
+    /// A letter before an accent that its font hasn't, in a font with one glyph for the two: another font draws them.
+    @Test(arguments: ["ArialNarrow", "Arial-Black", "AndaleMono"], ["e\u{301}", "o\u{308}", "c\u{327}", "xe\u{301}y"])
+    func lettersOfFontsWithoutTheAccent(name: String, text: String) throws {
+        func face(_ name: String) -> (font: CTFont, face: FontFace, file: String)? {
+            let font = CTFontCreateWithName(name as CFString, 20, nil)
+            guard CTFontCopyPostScriptName(font) as String == name, let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
+                  let face = (0 ..< 40).lazy.compactMap({ try? FontFace(path: url.path, index: $0) }).first(where: { $0.tables.postScriptName == name }) else { return nil }
+            return (font, face, url.lastPathComponent)
+        }
+        guard let own = face(name), own.face.glyph(for: "\u{301}") == nil, own.face.glyph(for: "\u{E9}") != nil else { return }
+        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: own.font] as CFDictionary))
+        var other: (font: CTFont, face: FontFace, file: String)?
+        let theirs = (CTLineGetGlyphRuns(line) as! [CTRun]).flatMap { run -> [String] in
+            let count = CTRunGetGlyphCount(run), font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
+            var ids = [CGGlyph](repeating: 0, count: count), indexes = [CFIndex](repeating: 0, count: count)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &ids)
+            CTRunGetStringIndices(run, CFRange(location: 0, length: 0), &indexes)
+            let found = CTFontCopyPostScriptName(font) as String
+            if found != name, other == nil { other = face(found) }
+            return (0 ..< count).map { "\(indexes[$0]) \(found) g\(ids[$0])" }
+        }
+        // The font that Core Text takes is the one that stands in here.
+        let stand = try #require(other)
+        let names = [own.face: name, stand.face: CTFontCopyPostScriptName(stand.font) as String]
+        let styled = StyledText(text, style: TextStyle(font: Font(face: own.face, size: 20)))
+        let ours = Typesetter(styled, shaper: TextShaper(fallback: FallbackList([stand.face]))).line(styled.units.indices).runs.flatMap { placed in
+            placed.run.glyphs.map { "\($0.stringIndex) \(names[placed.run.font.face] ?? "") g\($0.id)" }
+        }
+        #expect(ours == theirs)
+    }
+
     /// Accents on a letter that another font than theirs draws: each is in the font found for it, and placed as in one font.
     @Test(arguments: ["\u{D55C}\u{301}", "\u{AC00}\u{308}x", "a\u{D55C}\u{323}", "\u{D55C}\u{301}\u{323}", "\u{D55C}\u{323}\u{301}", "\u{D55C}\u{20DD}", "\u{D55C}\u{301}\u{D55C}", "\u{D55C}\u{302}\u{301}"])
     func onLettersOfOtherFonts(text: String) throws {

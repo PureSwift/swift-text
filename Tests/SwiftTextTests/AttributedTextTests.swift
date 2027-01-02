@@ -286,6 +286,34 @@ import CoreText
         }
     }
 
+    /// A font's own tracking is after each character but an accent that is one by itself.
+    @Test func noTrackingAfterLoneAccents() throws {
+        let font = CTFontCreateWithName("Helvetica" as CFString, 20, nil)
+        guard let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
+              let face = (0 ..< 40).lazy.compactMap({ try? FontFace(path: url.path, index: $0) }).first(where: { $0.tables.postScriptName == "Helvetica" }) else { return }
+        func width(_ string: String, _ tracking: Double) -> Double {
+            var own = Font(face: face, size: 20)
+            own.tracking = tracking
+            return Self.line(string) { $0.font = own }.width
+        }
+        // One for the letter, none for the accent before it.
+        for string in ["\u{301}b", "\u{323}b", "\u{20DD}b"] {
+            #expect(abs(width(string, 2) - width(string, 0) - 2) < 0.001, "\(string.unicodeScalars.map { String($0.value, radix: 16) }) \(width(string, 2) - width(string, 0))")
+        }
+        // The caret after it is where the letter starts, as without tracking.
+        for string in ["\u{301}b", "\u{323}b"] {
+            var own = Font(face: face, size: 20)
+            own.tracking = 2
+            let tracked = Self.line(string) { $0.font = own }.caret(at: 1).primary
+            own.tracking = 0
+            #expect(abs(tracked - Self.line(string) { $0.font = own }.caret(at: 1).primary) < 0.001, "\(tracked)")
+        }
+        // An accent on a letter is of its character, which has it once.
+        for string in ["x\u{301}b", "ab", "a\u{301}b"] {
+            #expect(abs(width(string, 2) - width(string, 0) - 4) < 0.001, "\(string.unicodeScalars.map { String($0.value, radix: 16) }) \(width(string, 2) - width(string, 0))")
+        }
+    }
+
     /// The last caret is where the line ends in a font whose tracking the shaper adds, though its text has none, and before any kerning.
     @Test(arguments: [12.0, 20, 40])
     func caretsWithTrackingAsCoreText(_ size: Double) throws {

@@ -287,7 +287,10 @@ public struct Line: Sendable {
         // between characters of a run.
         for (number, placed) in runs.enumerated() where number + 1 < runs.count && !all[number].isEmpty {
             let kerning = kerning(atEndOf: placed.run) + placed.run.kerningAtEnd
-            guard kerning != 0 else { continue }
+            // QUIRK: An accent that is a character by itself is moved to start where the text does, and the caret after it is after all of that.
+            // Observed on macOS 27.0.1 in the offsets of lines of three accents before a letter in the font of user interfaces;
+            // `AttributedTextTests` pins it.
+            guard kerning != 0, !(placed.run.glyphs.last.map { isLoneAccent($0.stringIndex) } ?? false) else { continue }
             all[number][placed.run.isRightToLeft ? 0 : all[number].count - 1].right -= kerning / 2
             if !all[number + 1].isEmpty {
                 let next = runs[number + 1].run.isRightToLeft ? all[number + 1].count - 1 : 0
@@ -439,6 +442,14 @@ public struct Line: Sendable {
         }
         // Some of it may only take back what the shaper added.
         return glyph.addedRoom + run.font.shapedTracking * run.font.scale
+    }
+
+    /// Whether a character of the text is one accent and nothing else.
+    private func isLoneAccent(_ index: Int) -> Bool {
+        let units = typesetter.text.units, starts = typesetter.startsCharacter
+        guard units.indices.contains(index), units[index] >= 0x300, starts[index], index + 1 == units.count || starts[index + 1],
+              let category = Unicode.Scalar(units[index])?.properties.generalCategory else { return false }
+        return category == .nonspacingMark || category == .enclosingMark
     }
 
     private func isControl(_ index: Int) -> Bool {

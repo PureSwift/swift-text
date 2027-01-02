@@ -243,7 +243,16 @@ public final class TextShaper: Sendable {
     }
 
     private func acrossFace(for character: Character, in style: TextStyle) -> FontFace {
-        let own = style.font.face, isCovered = own.covers(character)
+        let own = style.font.face, hasAll = own.covers(character)
+        // QUIRK: A letter before an accent that its font hasn't is drawn in another font that has the two, though its own has one glyph
+        // for the letter with that accent. Observed on macOS 27.0.1 with four letters and accents in the 60 first fonts that are so, as
+        // Arial Narrow and Andale Mono; `AccentTests` pins it.
+        let lacksAccent = hasAll && character.unicodeScalars.dropFirst().contains { scalar in
+            scalar.properties.generalCategory == .nonspacingMark && !scalar.properties.isDefaultIgnorableCodePoint && !scalar.properties.isVariationSelector
+                && own.glyph(for: scalar) == nil
+        }
+        if lacksAccent, let face = fallback.face(for: character, insteadOf: own, language: style.language), !face.hasEveryCharacter { return face }
+        let isCovered = hasAll
         guard let base = character.unicodeScalars.first, character.unicodeScalars.count > 1 else {
             // QUIRK: A letter with a mark that is one character is drawn in a font that has it, rather than in two parts in its own. Observed on
             // macOS 27.0.1 with each character in three fonts; `InvisibleTests` pins it.

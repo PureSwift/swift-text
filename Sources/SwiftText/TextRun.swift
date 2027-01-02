@@ -99,9 +99,14 @@ public struct TextRun: Sendable {
         func unit(_ index: Int) -> UInt16 { units[index - (isToken ? run.range.lowerBound : 0)] }
         /// Whether an accent is a character by itself: the text's first, or after one that isn't shown. It has no tracking.
         func isLoneAccent(_ index: Int) -> Bool {
-            guard unit(index) >= 0x300, let category = Unicode.Scalar(unit(index))?.properties.generalCategory,
-                  category == .nonspacingMark || category == .enclosingMark else { return false }
-            let place = index - (isToken ? run.range.lowerBound : 0)
+            func isAccent(_ unit: UInt16) -> Bool {
+                guard unit >= 0x300, let category = Unicode.Scalar(unit)?.properties.generalCategory else { return false }
+                return category == .nonspacingMark || category == .enclosingMark
+            }
+            guard isAccent(unit(index)) else { return false }
+            // The accents before it are of its character.
+            var place = index - (isToken ? run.range.lowerBound : 0)
+            while place > 0, isAccent(units[place - 1]) { place -= 1 }
             guard place > 0, let before = Unicode.Scalar(units[place - 1])?.properties.generalCategory else { return place == 0 }
             return before == .control || before == .format || before == .lineSeparator || before == .paragraphSeparator
         }

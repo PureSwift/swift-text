@@ -386,16 +386,21 @@ public final class TextShaper: Sendable {
         var units = key.units
         func isControl(_ index: Int) -> Bool { Unicode.Scalar(units[index])?.isControl ?? false }
         let controls = key.range.contains(where: isControl) ? Set(key.range.filter(isControl)) : []
-        if let shown = shown(in: units, key.face) {
+        if let (shown, held) = shown(in: units, key.face, keepsApart: !key.isRightToLeft) {
             func place(_ index: Int) -> Int { shown.partitioningIndex { $0 >= index } }
             var rest = key
-            rest.units = shown.map { units[$0] }
+            rest.units = shown.map { held.contains($0) ? joiner : units[$0] }
             rest.range = place(key.range.lowerBound) ..< place(key.range.upperBound)
             rest.ranged = key.ranged.map { RangedFeature(feature: $0.feature, range: place($0.range.lowerBound) ..< place($0.range.upperBound)) }
             guard !rest.range.isEmpty else { return ShapedItem(glyphs: [], overhang: 0) }
             let shaped = shape(rest)
             var glyphs = shaped.glyphs
             for index in glyphs.indices { glyphs[index].cluster = shown[glyphs[index].cluster] }
+            // What stood in for a character goes again, and the room it took or gave goes to the glyph before it or after.
+            for index in glyphs.indices.reversed() where held.contains(glyphs[index].cluster) {
+                let room = glyphs.remove(at: index).xAdvance
+                if room < 0, index > 0 { glyphs[index - 1].xAdvance += room } else if room > 0, index < glyphs.count { glyphs[index].xAdvance += room }
+            }
             return ShapedItem(glyphs: glyphs, overhang: shaped.overhang)
         }
         for index in controls where Unicode.Scalar(units[index]).flatMap(key.face.glyph) == nil { units[index] = 0x20 }
@@ -500,8 +505,20 @@ public final class TextShaper: Sendable {
         return ShapedItem(glyphs: glyphs, overhang: accents?.overhang ?? 0)
     }
 
-    /// Where the units of a text are that it is shaped with; `nil` if that is all of them.
-    private static func shown(in units: [UInt16], _ face: FontFace) -> [Int]? {
+    /// The character that keeps an accent from its letter and shows nothing.
+    private static let joiner: UInt16 = 0x34F
+
+    /// Where the units of a text are that it is shaped with, and which of those another character stands in for; `nil` if that is all
+    /// of them as they are.
+    ///
+    /// QUIRK: An accent after a character that is left out, such as a soft hyphen or a space of no width, isn't put on the letter before
+    /// that: the two are glyphs of their own, as they are with a joiner of graphemes between them. Observed on macOS 27.0.1 with seven
+    /// such characters before three accents in six fonts; `InvisibleTests` pins it.
+    private static func shown(in units: [UInt16], _ face: FontFace, keepsApart: Bool) -> (shown: [Int], held: Set<Int>)? {
+        func isAccent(_ index: Int) -> Bool {
+            guard index < units.count, units[index] >= 0x300, let category = scalar(at: index, in: units)?.properties.generalCategory else { return false }
+            return category == .nonspacingMark || category == .spacingMark || category == .enclosingMark
+        }
         /// Whether a character at an index may be left out, by its first unit.
         func mayBeLeftOut(_ unit: UInt16) -> Bool {
             switch unit {
@@ -510,13 +527,18 @@ public final class TextShaper: Sendable {
             }
         }
         guard units.contains(where: mayBeLeftOut) else { return nil }
-        var shown: [Int] = [], index = 0
+        var shown: [Int] = [], held: Set<Int> = [], index = 0
         while index < units.count {
             let scalar = mayBeLeftOut(units[index]) ? scalar(at: index, in: units) : nil, end = min(index + (scalar.map(UTF16.width) ?? 1), units.count)
-            if scalar?.isLeftOut(of: face) != true { shown += index ..< end }
+            if scalar?.isLeftOut(of: face) != true {
+                shown += index ..< end
+            } else if keepsApart, end == index + 1, !shown.isEmpty, isAccent(end) {
+                shown.append(index)
+                held.insert(index)
+            }
             index = end
         }
-        return shown.count < units.count ? shown : nil
+        return shown.count < units.count || !held.isEmpty ? (shown, held) : nil
     }
 
     /// Whether part of a text has only characters below U+0300, none of them a control or a soft hyphen.
